@@ -1,0 +1,366 @@
+@import 'tailwindcss';
+
+@custom-variant light (&:where(.light, .light *));
+
+:root,
+.dark {
+  --bg: #05070a;
+  --bg2: #0a0e14;
+  --panel: rgba(16, 21, 28, 0.62);
+  --panel-solid: #0f141b;
+  --line: rgba(255, 255, 255, 0.08);
+  --fg: #e6edf3;
+  --muted: #8593a3;
+  --call: #00f59b;
+  --put: #ff3b6b;
+  --warn: #ffc940;
+  --accent: #00b3ff;
+  --idle: #6b7785;
+  --glow-call: 0 0 24px rgba(0, 245, 155, 0.35);
+  --glow-accent: 0 0 24px rgba(0, 179, 255, 0.3);
+  --grid: rgba(255, 255, 255, 0.04);
+  color-scheme: dark;
+}
+
+.light {
+  --bg: #eaf0f5;
+  --bg2: #f6f9fc;
+  --panel: rgba(255, 255, 255, 0.72);
+  --panel-solid: #ffffff;
+  --line: rgba(10, 30, 50, 0.1);
+  --fg: #0c1622;
+  --muted: #5b6b7c;
+  --call: #00a866;
+  --put: #e0244f;
+  --warn: #c98a00;
+  --accent: #0088d1;
+  --idle: #8a96a3;
+  --glow-call: 0 0 18px rgba(0, 168, 102, 0.2);
+  --glow-accent: 0 0 18px rgba(0, 136, 209, 0.18);
+  --grid: rgba(10, 30, 50, 0.06);
+  color-scheme: light;
+}
+
+@theme inline {
+  --color-surface: var(--bg);
+  --color-surface2: var(--bg2);
+  --color-panel: var(--panel);
+  --color-solid: var(--panel-solid);
+  --color-line: var(--line);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-call: var(--call);
+  --color-put: var(--put);
+  --color-warn: var(--warn);
+  --color-accent: var(--accent);
+  --color-idle: var(--idle);
+  --font-mono: 'JetBrains Mono', 'Cascadia Code', 'Consolas', ui-monospace, monospace;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  background-image:
+    radial-gradient(1200px 600px at 10% -10%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 60%),
+    radial-gradient(900px 500px at 100% 0%, color-mix(in srgb, var(--call) 9%, transparent), transparent 60%),
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: auto, auto, 40px 40px, 40px 40px;
+  background-attachment: fixed;
+}
+
+.glass {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.light .glass {
+  box-shadow: 0 8px 24px rgba(15, 40, 70, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+.neon-text {
+  background: linear-gradient(90deg, var(--call), var(--accent));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  border-radius: 10px;
+  padding: 0.45rem 0.9rem;
+  font-weight: 600;
+  font-size: 0.85rem;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--fg) 4%, transparent);
+  color: var(--fg);
+  transition: all 0.15s ease;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.btn:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+  box-shadow: var(--glow-accent);
+}
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.btn-start {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--call) 85%, #000), color-mix(in srgb, var(--call) 55%, var(--accent)));
+  color: #021b10;
+  border: none;
+  box-shadow: var(--glow-call);
+}
+.btn-start:hover:not(:disabled) {
+  box-shadow: 0 0 32px color-mix(in srgb, var(--call) 55%, transparent);
+}
+.btn-stop {
+  background: linear-gradient(135deg, var(--put), color-mix(in srgb, var(--put) 60%, #000));
+  color: #fff;
+  border: none;
+  box-shadow: 0 0 22px color-mix(in srgb, var(--put) 40%, transparent);
+}
+.btn-ghost {
+  background: transparent;
+}
+.btn-sm {
+  padding: 0.28rem 0.6rem;
+  font-size: 0.75rem;
+  border-radius: 8px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border-radius: 999px;
+  padding: 0.15rem 0.6rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  border: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  display: inline-block;
+  flex: none;
+}
+.dot-live {
+  background: var(--call);
+  box-shadow: 0 0 10px var(--call);
+  animation: pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.8);
+  }
+}
+
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    transform: translateY(-12px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.anim-in {
+  animation: slide-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+@keyframes glow-call {
+  0%,
+  100% {
+    box-shadow: 0 0 0 color-mix(in srgb, var(--call) 0%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 28px color-mix(in srgb, var(--call) 45%, transparent);
+  }
+}
+@keyframes glow-put {
+  0%,
+  100% {
+    box-shadow: 0 0 0 color-mix(in srgb, var(--put) 0%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 28px color-mix(in srgb, var(--put) 45%, transparent);
+  }
+}
+.glow-call {
+  animation: glow-call 2s ease-in-out infinite;
+}
+.glow-put {
+  animation: glow-put 2s ease-in-out infinite;
+}
+
+@keyframes scan {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+.scanline {
+  position: relative;
+  overflow: hidden;
+}
+.scanline::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 33%;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 18%, transparent), transparent);
+  animation: scan 2.8s linear infinite;
+  pointer-events: none;
+}
+
+.input,
+.select {
+  background: color-mix(in srgb, var(--fg) 4%, transparent);
+  border: 1px solid var(--line);
+  color: var(--fg);
+  border-radius: 10px;
+  padding: 0.42rem 0.7rem;
+  font-size: 0.85rem;
+  outline: none;
+}
+.input:focus,
+.select:focus {
+  border-color: var(--accent);
+  box-shadow: var(--glow-accent);
+}
+.select option {
+  background: var(--panel-solid);
+  color: var(--fg);
+}
+
+.seg {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.seg > button {
+  padding: 0.3rem 0.65rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted);
+  background: transparent;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.seg > button + button {
+  border-left: 1px solid var(--line);
+}
+.seg > button.on {
+  color: var(--fg);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+.tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+}
+.tbl th {
+  text-align: left;
+  font-weight: 600;
+  color: var(--muted);
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 0.5rem 0.6rem;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+.tbl td {
+  padding: 0.5rem 0.6rem;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+.tbl tr:hover td {
+  background: color-mix(in srgb, var(--fg) 3%, transparent);
+}
+
+.toggle {
+  position: relative;
+  width: 38px;
+  height: 22px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--fg) 12%, transparent);
+  border: 1px solid var(--line);
+  transition: background 0.2s;
+  cursor: pointer;
+  flex: none;
+}
+.toggle::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--fg);
+  transition: transform 0.2s;
+}
+.toggle.on {
+  background: color-mix(in srgb, var(--call) 70%, transparent);
+}
+.toggle.on::after {
+  transform: translateX(16px);
+  background: #fff;
+}
+
+.chart-fs {
+  position: fixed !important;
+  inset: 0;
+  z-index: 60;
+  border-radius: 0 !important;
+  background: var(--bg) !important;
+}
+
+.scroll-thin::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.scroll-thin::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--fg) 15%, transparent);
+  border-radius: 999px;
+}
+
+.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}

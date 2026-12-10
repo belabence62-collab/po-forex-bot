@@ -1,0 +1,43 @@
+{
+  "name": "pocket-option-ai-signal-pro",
+  "version": "1.0.0",
+  "private": true,
+  "description": "POCKET OPTION AI SIGNAL PRO – valós idejű piacfigyelő és technikai elemző webalkalmazás (Forex, OTC, Crypto)",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "dev": "concurrently -n server,client -c green,cyan \"tsx watch --disable-warning=ExperimentalWarning server/index.ts\" \"vite\"",
+    "build": "vite build",
+    "start": "node --disable-warning=ExperimentalWarning --import tsx server/index.ts",
+    "prod": "npm run build && npm run start",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "pg": "^8.13.1",
+    "tsx": "^4.19.2",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.0.0",
+    "@types/express": "^4.17.21",
+    "@types/node": "^22.10.0",
+    "@types/pg": "^8.11.10",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@types/ws": "^8.5.13",
+    "@vitejs/plugin-react": "^4.3.4",
+    "concurrently": "^9.1.0",
+    "lightweight-charts": "^5.0.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "tailwindcss": "^4.0.0",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.0",
+    "vitest": "^2.1.8"
+  }
+}

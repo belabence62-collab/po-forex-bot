@@ -1,94 +1,75 @@
-import os
-import time
-import yfinance as yf
-import ta
-from telegram import Update
-from telegram.ext import Updater, CommandHandler, CallbackContext
+# POCKET OPTION AI SIGNAL PRO
 
-# ====== TELEGRAM ADATOK (Railway Variables-ben legyenek) ======
-TOKEN = os.getenv("8234300724:AAFT4EQqgKXegAe7GyFc8ytL84-14K-vjWY")
-CHAT_ID = int(os.getenv("6632474827"))
+Önálló, magyar nyelvű webalkalmazás (nem Telegram bot), amely valós piaci adatokból, több indikátor együttes pontozásával keres **1, 2 és 3 perces** CALL / PUT belépési lehetőségeket Forex, OTC Forex és kriptovaluta piacokon, majd **automatikusan ellenőrzi** a jelzések eredményét és statisztikát készít.
 
-# ====== FOREX PÁROK (TELJES LISTA) ======
-FOREX_PAIRS = [
-"EURUSD=X","GBPUSD=X","USDJPY=X","USDCHF=X",
-"AUDUSD=X","USDCAD=X","NZDUSD=X",
-"EURGBP=X","EURJPY=X","EURCHF=X","EURAUD=X",
-"EURCAD=X","EURNZD=X",
-"GBPJPY=X","GBPCHF=X","GBPAUD=X","GBPCAD=X","GBPNZD=X",
-"AUDJPY=X","AUDCHF=X","AUDCAD=X","AUDNZD=X",
-"CADJPY=X","CHFJPY=X","NZDJPY=X"
-]
+> ⚠️ Független technikai elemző eszköz, **nem áll kapcsolatban a Pocket Option üzemeltetőjével**. A jelzések nem befektetési tanácsok; a bináris opciós kereskedés magas kockázattal jár. Teszteld demó számlán.
 
-bot_running = False
+**Telepítés Windows 11-en:** lásd [TELEPITES.md](TELEPITES.md) – röviden: Node.js LTS telepítése, majd dupla kattintás a `start_windows.bat` fájlra.
 
-# ====== PARANCSOK ======
-def start(update: Update, context: CallbackContext):
-global bot_running
-bot_running = True
-update.message.reply_text(
-"✅ JELZŐ BOT ELINDULT\n"
-"📊 Minden forex pár figyelve\n"
-"🔔 Hangos jelzések BE"
-)
+## Funkciók
 
-def stop(update: Update, context: CallbackContext):
-global bot_running
-bot_running = False
-update.message.reply_text("⛔ Bot leállítva")
+- **Vezérlőpult**: élő piaci állapot, adatkapcsolat, aktív piacok, figyelt instrumentumok, aktív jelzések, napi sikeres/sikertelen, heti/havi találati arány, következő gyertya visszaszámláló, AI motor állapota, utolsó frissítés.
+- **Három külön piac**: Forex (10 pár), OTC (10 pár, külön kezelve), Crypto (7 coin) – bővíthető, a hozzáadott szimbólumot az adatforrás ellenőrzi.
+- **Élő gyertyagrafikon** (TradingView Lightweight Charts): EMA 9/21, Bollinger, forgalom, RSI és MACD panel, CALL/PUT nyilak (kattintható), belépési árvonal, M1/M2/M3/M5/M15, nagyítás, húzás, teljes képernyő, mobilbarát.
+- **AI elemzőmotor**: RSI, MACD, EMA, Bollinger, Stochastic, ATR, ZigZag, Fractal, Vortex + gyertyaalakzatok, trend, támasz/ellenállás, kitörés, volatilitásszűrő. Súlyozott pontozás, minimális erősség és megerősítésszám; **nincs kényszerített jelzés**.
+- **Jelzések**: instrumentum, piac, irány, belépési ár és idő, lejárat, erősség %, indikátorok szavazatai, trend, állapot, indoklás.
+- **Automatikus ellenőrzés**: a lejárat pillanatában érvényes valós árfolyam alapján (sikeres / sikertelen / döntetlen); ha nincs megbízható adat → „Lejárt (nem ellenőrizhető)”, ami **nem** számít bele a találati arányba.
+- **Statisztika**: napi / heti / havi / összes; Forex / OTC / Crypto; M1 / M2 / M3 lejárat.
+- **Értesítések**: hangjelzés (kikapcsolható), felugró ablak, böngésző-értesítés.
+- **Beállítások**: piacok, időtávok, lejárat, indikátorok ki/be, paraméterek, min. erősség, hang, grafikon, világos/sötét mód.
 
-# ====== JELZÉS LOGIKA ======
-def get_signal(pair):
-df = yf.download(pair, period="1d", interval="1m", progress=False)
+## Adatforrások – őszintén
 
-if df.empty:
-return None
+- **Crypto**: Binance nyilvános WebSocket (valós idejű) + REST előzmények.
+- **Forex**: alapból Yahoo Finance (kulcs nélkül, nem hivatalos, lekérdezéses); ajánlott az **OANDA** stream ingyenes demo kulccsal, vagy Twelve Data.
+- **OTC**: a Pocket Option **nem kínál nyilvános, hivatalos API-t**; a platform belső, bejelentkezéshez kötött WebSocketjének automatizált használata nem engedélyezett, ezért az alkalmazás nem kapcsolódik hozzá. Az OTC árak a bróker saját árai, ezért a rendszer **nem** használ helyettük valódi Forex árfolyamot: OTC adat nélkül az OTC piac „Nincs adatkapcsolat” állapotú, grafikon és jelzés nélkül. Saját, engedélyezett OTC forrás a `custom-ws` modullal köthető be.
+- Minden árnál látszik az adatforrás és a frissítés ideje. A külső árfolyam eltérhet a Pocket Option által mutatott ártól.
 
-close = df["Close"]
-rsi = ta.momentum.RSIIndicator(close, window=14).rsi()
-vortex = ta.trend.VortexIndicator(df["High"], df["Low"], close)
+## Architektúra
 
-if rsi.iloc[-1] < 30 and vortex.vortex_indicator_pos().iloc[-1] > vortex.vortex_indicator_neg().iloc[-1]:
-return "📈 CALL"
-if rsi.iloc[-1] > 70 and vortex.vortex_indicator_neg().iloc[-1] > vortex.vortex_indicator_pos().iloc[-1]:
-return "📉 PUT"
-return None
+```
+shared/            közös típusok, indikátorok, gyertya-segédfüggvények
+server/
+  index.ts         belépési pont
+  app.ts           REST API + WebSocket (/ws) + statikus kliens
+  config.ts        .env beolvasás (API kulcsok csak itt)
+  settings.ts      beállítások validálása, mentése
+  db/store.ts      SQLite (alapértelmezett) / PostgreSQL tároló
+  market/
+    providers/     cserélhető adatforrás-modulok: binance, yahoo, oanda, twelvedata, otc
+    candleStore.ts gyertyák, időtáv-aggregálás, tick-előzmény az ellenőrzéshez
+    feedManager.ts adatforrások, előzmény-letöltés, újracsatlakozás
+    instruments.ts instrumentumlisták
+  engine/
+    analyzer.ts    többindikátoros pontozó elemző
+    patterns.ts    gyertyaalakzatok
+    signalEngine.ts START/STOP, elemzés gyertyazáráskor, jelzés + eredmény-ellenőrzés
+    stats.ts       statisztika
+client/            React + TypeScript + Tailwind + Lightweight Charts
+tests/             vitest egység- és integrációs tesztek; mock/ = csak teszteléshez
+```
 
-# ====== FŐ FUTÓ CIKLUS ======
-def worker(context: CallbackContext):
-if not bot_running:
-return
+### REST API
 
-for pair in FOREX_PAIRS:
-signal = get_signal(pair)
-if signal:
-context.bot.send_message(
-chat_id=CHAT_ID,
-text=(
-"🚨🔥 HANGJELZÉS – POCKET OPTION 🔥🚨\n\n"
-f"💱 Pár: {pair.replace('=X','')}\n"
-"⏱ Idő: M1\n"
-f"📊 Jelzés: {signal}\n"
-"⏳ Lejárat: 1 perc\n\n"
-"⚠️ Martingale: MAX 1x\n"
-"❗ DEMO ajánlott"
-),
-disable_notification=False
-)
-time.sleep(60)
+| Módszer | Útvonal | Leírás |
+|---|---|---|
+| GET | `/api/status` | rendszerállapot |
+| GET/PUT | `/api/settings` | beállítások |
+| POST | `/api/engine/start` `{markets}` / `/api/engine/stop` | piacfigyelés |
+| GET/POST | `/api/instruments` | lista / hozzáadás `{market, symbol}` |
+| PATCH/DELETE | `/api/instruments/:id` | ki/be kapcsolás / törlés |
+| GET | `/api/signals?market=&status=&limit=&offset=` | jelzésnapló |
+| GET | `/api/stats` | statisztika |
+| GET | `/api/candles/:id?tf=` | gyertyák |
+| GET | `/api/sources` | adatforrás-információ |
 
-# ====== INDÍTÁS ======
-def main():
-updater = Updater(TOKEN)
-dp = updater.dispatcher
+## Fejlesztés
 
-dp.add_handler(CommandHandler("start", start))
-dp.add_handler(CommandHandler("stop", stop))
+```bash
+npm install
+npm run dev        # szerver + Vite (http://localhost:5173)
+npm test           # tesztek
+npm run typecheck
+```
 
-updater.job_queue.run_repeating(worker, interval=60, first=10)
-
-updater.start_polling()
-updater.idle()
-
-if __name__ == "__main__":
-main()
+Internet nélküli teszteléshez: `npx tsx tests/mock/mockMarket.ts 4010`, majd a szerver indítása `BINANCE_REST_URL=http://localhost:4010 BINANCE_WS_URL=ws://localhost:4010 YAHOO_BASE_URL=http://localhost:4010` változókkal. A mock **kizárólag teszteléshez** van, szintetikus adatot ad.
