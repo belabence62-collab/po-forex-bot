@@ -133,6 +133,8 @@ export class Monitor extends EventEmitter {
   async refresh(asset, tf, { count, minIntervalMs = 0 } = {}) {
     const prov = this.provider(asset);
     const e = this.store.get(asset.market, asset.id, tf);
+    // Hiányos előzménynél a frissítési korlát nem érvényes
+    if (e.closed.length < MIN_BARS + 40 && count === undefined) minIntervalMs = 0;
     if (minIntervalMs && Date.now() - e.lastFetch < minIntervalMs) return e;
     const lockKey = `${asset.market}:${asset.id}:${tf}`;
     while (this.locks.get(lockKey)) await this.locks.get(lockKey);
