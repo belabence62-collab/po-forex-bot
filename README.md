@@ -1,94 +1,203 @@
-import os
-import time
-import yfinance as yf
-import ta
-from telegram import Update
-from telegram.ext import Updater, CommandHandler, CallbackContext
+# SMART PRECISION AI PRO
 
-# ====== TELEGRAM ADATOK (Railway Variables-ben legyenek) ======
-TOKEN = os.getenv("8234300724:AAFT4EQqgKXegAe7GyFc8ytL84-14K-vjWY")
-CHAT_ID = int(os.getenv("6632474827"))
+Saját fejlesztésű piacelemző és jelzésrendszer a Pocket Option piacaihoz (normál devizapiac, OTC, kriptovaluta).
+Több technikai indikátort egyetlen súlyozott algoritmusban kombinál, automatikusan figyeli a kiválasztott eszközöket,
+és a saját weboldalán jeleníti meg a BUY / SELL jelzéseket.
 
-# ====== FOREX PÁROK (TELJES LISTA) ======
-FOREX_PAIRS = [
-"EURUSD=X","GBPUSD=X","USDJPY=X","USDCHF=X",
-"AUDUSD=X","USDCAD=X","NZDUSD=X",
-"EURGBP=X","EURJPY=X","EURCHF=X","EURAUD=X",
-"EURCAD=X","EURNZD=X",
-"GBPJPY=X","GBPCHF=X","GBPAUD=X","GBPCAD=X","GBPNZD=X",
-"AUDJPY=X","AUDCHF=X","AUDCAD=X","AUDNZD=X",
-"CADJPY=X","CHFJPY=X","NZDJPY=X"
-]
+**Automatikus kereskedés nincs.** A rendszer kizárólag elemez és jelez; megbízást nem ad le, brókerhez nem csatlakozik.
 
-bot_running = False
+> A jelzések elemzési célúak, nem befektetési tanácsok. A bináris opció magas kockázatú termék. A múltbeli
+> (backtest vagy élő) találati arány nem garantálja a jövőbeli eredményt.
 
-# ====== PARANCSOK ======
-def start(update: Update, context: CallbackContext):
-global bot_running
-bot_running = True
-update.message.reply_text(
-"✅ JELZŐ BOT ELINDULT\n"
-"📊 Minden forex pár figyelve\n"
-"🔔 Hangos jelzések BE"
-)
+---
 
-def stop(update: Update, context: CallbackContext):
-global bot_running
-bot_running = False
-update.message.reply_text("⛔ Bot leállítva")
+## Gyors indítás
 
-# ====== JELZÉS LOGIKA ======
-def get_signal(pair):
-df = yf.download(pair, period="1d", interval="1m", progress=False)
+Követelmény: **Node.js 20.10+** (külső npm csomag nem kell).
 
-if df.empty:
-return None
+```bash
+git clone <repo> && cd po-forex-bot
+cp .env.example .env        # töltsd ki az adatforrás kulcsait (lásd lent)
+npm start                   # → http://127.0.0.1:8080
+npm test                    # automata tesztek
+```
 
-close = df["Close"]
-rsi = ta.momentum.RSIIndicator(close, window=14).rsi()
-vortex = ta.trend.VortexIndicator(df["High"], df["Low"], close)
+Nyisd meg a böngészőben a `http://127.0.0.1:8080` címet, a **Beállítások** fülön válaszd ki a figyelt eszközöket
+és idősíkokat, majd nyomd meg az **▶ Elemzés indítása** gombot.
 
-if rsi.iloc[-1] < 30 and vortex.vortex_indicator_pos().iloc[-1] > vortex.vortex_indicator_neg().iloc[-1]:
-return "📈 CALL"
-if rsi.iloc[-1] > 70 and vortex.vortex_indicator_neg().iloc[-1] > vortex.vortex_indicator_pos().iloc[-1]:
-return "📉 PUT"
-return None
+## Adatforrások
 
-# ====== FŐ FUTÓ CIKLUS ======
-def worker(context: CallbackContext):
-if not bot_running:
-return
+A rendszer **nem talál ki árfolyamot**. Ha egy piactípushoz nincs beállított, működő adatforrás, a felület ezt
+egyértelműen kiírja („NINCS ADATKAPCSOLAT”), és arra az eszközre nem ad jelzést.
 
-for pair in FOREX_PAIRS:
-signal = get_signal(pair)
-if signal:
-context.bot.send_message(
-chat_id=CHAT_ID,
-text=(
-"🚨🔥 HANGJELZÉS – POCKET OPTION 🔥🚨\n\n"
-f"💱 Pár: {pair.replace('=X','')}\n"
-"⏱ Idő: M1\n"
-f"📊 Jelzés: {signal}\n"
-"⏳ Lejárat: 1 perc\n\n"
-"⚠️ Martingale: MAX 1x\n"
-"❗ DEMO ajánlott"
-),
-disable_notification=False
-)
-time.sleep(60)
+| Piactípus | Adatforrás | Beállítás (`.env`) | Megjegyzés |
+|---|---|---|---|
+| Normál devizapiac | **OANDA v20** (ajánlott) | `OANDA_TOKEN`, `OANDA_ENV=practice` | Ingyenes demó (practice) fiókkal is működik; S30–H4 idősíkok |
+| Normál devizapiac | Twelve Data (alternatíva) | `TWELVEDATA_KEY`, `FOREX_PROVIDER=twelvedata` | S30 nincs; ingyenes csomag: 8 kérés/perc → csak 1–2 eszköz |
+| Kriptovaluta | Binance nyilvános piaci adat | `BINANCE_REST` (alapért.: `https://data-api.binance.vision`) | Kulcs nem kell. BTC/USD = Binance BTC/USDT, a Pocket Option jegyzése kicsit eltérhet |
+| OTC | **Saját adatbetöltés** (`/api/ingest`) | `INGEST_KEY` | Lásd lent |
 
-# ====== INDÍTÁS ======
-def main():
-updater = Updater(TOKEN)
-dp = updater.dispatcher
+### OTC piac
 
-dp.add_handler(CommandHandler("start", start))
-dp.add_handler(CommandHandler("stop", stop))
+A Pocket Option OTC árfolyamai nem érhetők el nyilvános API-n. Ezért a rendszer az OTC eszközöket **csak** akkor
+elemzi, ha a saját adatgyűjtőd valós OTC adatot küld a szervernek. Adat nélkül OTC-re nincs jelzés, és a rendszer
+soha nem helyettesíti az OTC árat normál piaci árral (a két adatkör külön tárolódik, külön algoritmusprofillal).
 
-updater.job_queue.run_repeating(worker, interval=60, first=10)
+Tick küldése (élő adat):
 
-updater.start_polling()
-updater.idle()
+```bash
+curl -X POST http://127.0.0.1:8080/api/ingest \
+  -H "Content-Type: application/json" -H "X-Ingest-Key: $INGEST_KEY" \
+  -d '{"asset":"EURUSD_OTC","ticks":[{"t":1797800000000,"p":1.08451}]}'
+```
 
-if __name__ == "__main__":
-main()
+Gyertya-előzmény betöltése (a mozgóátlagokhoz legalább ~250 gyertya kell az adott idősíkon):
+
+```bash
+curl -X POST http://127.0.0.1:8080/api/ingest -H "Content-Type: application/json" -H "X-Ingest-Key: $INGEST_KEY" \
+  -d '{"asset":"EURUSD_OTC","tf":"M1","candles":[{"t":1797800000000,"o":1.0845,"h":1.0849,"l":1.0843,"c":1.0847}]}'
+# vagy CSV-ből:
+INGEST_KEY=... node tools/import-otc-csv.js --asset EURUSD_OTC --tf M1 --file otc.csv
+```
+
+`t` = gyertya nyitási ideje / tick ideje, Unix ezredmásodperc, UTC. A gyertyákból a szerver automatikusan
+felépíti a magasabb idősíkokat (csak teljes gyertyákból). Jövőbeli időbélyeget és már lezárt gyertyába érkező
+késői ticket a szerver elutasít.
+
+## Fájlszerkezet
+
+```
+po-forex-bot/
+├── package.json                 npm start / npm test
+├── .env.example                 beállítási minta (másold .env-re)
+├── server/
+│   ├── index.js                 HTTP szerver, REST API, SSE eseményfolyam, biztonsági fejlécek
+│   ├── config.js                .env betöltés, alapbeállítások
+│   ├── timeframes.js            idősíkok (S30, M1, M5, M15 + H1, H4 megerősítéshez)
+│   ├── assets.js                eszközlista (forex, OTC, kripto)
+│   ├── monitor.js               automatikus piacfigyelő, jelzésképzés, kiértékelés, grafikon-adat, backtest-futtatás
+│   ├── signals.js               jelzéskönyv (rögzítés, egyszeri lezárás), gyakoriság-szabályozó
+│   ├── stats.js                 statisztika (csak ellenőrzött eredményekből)
+│   ├── backtest.js              walk-forward visszatesztelés
+│   ├── storage.js               atomikus JSON tárolás
+│   ├── data/candleStore.js      gyertyatár + adatminőség-ellenőrzés
+│   ├── providers/               adatforrások: binance.js, oanda.js, twelvedata.js, custom.js (OTC), http.js, index.js
+│   └── engine/                  SMART PRECISION elemzőmotor
+│       ├── indicators.js        RSI, MACD, EMA, SMA, Bollinger, ATR, ADX/DMI, Stochastic, ROC, Fractal, ZigZag
+│       ├── patterns.js          gyertyaalakzatok + Price Action
+│       ├── structure.js         támasz/ellenállás, swing-szerkezet, hamis kitörés, kitörés, divergencia, CHoCH
+│       ├── features.js          jellemzők kinyerése egy lezárt gyertyánál; magasabb idősík trendje
+│       ├── regime.js            piaci helyzet felismerése
+│       ├── scoring.js           súlyozott pontozás + indikátor-egyetértés
+│       ├── profiles.js          külön beállítás: normál forex / OTC / kripto
+│       └── analyzer.js          döntés: BUY / SELL / nincs jelzés
+├── public/                      webes felület (index.html, css/app.css, js/app.js, chart.js, api.js, notify.js)
+├── tools/import-otc-csv.js      OTC előzmény betöltése CSV-ből
+├── test/                        automata tesztek (node --test)
+└── data/                        futásidejű adatok (jelzések, beállítások, backtestek, OTC gyertyák) – nincs a git-ben
+```
+
+## Az algoritmus
+
+### 1. Jellemzők (minden lezárt gyertyánál)
+EMA 9/21/50/200, RSI(14), MACD(12,26,9), Bollinger(20,2), ATR(14) és annak százalékrangja, ADX/+DI/−DI(14),
+Stochastic(14,3,3), ROC(10), Bill Williams fraktálok, ATR-alapú ZigZag, gyertyaalakzatok (engulfing, pin bar,
+doji, hajnal-/esticsillag, három katona/varjú, csipesz, marubozu, belső gyertya), záróár-pozíció, támasz/ellenállás
+szintek (megerősített fraktál- és ZigZag-pontok klaszterezése), swing-szerkezet (HH/HL, LH/LL), hamis kitörés,
+RSI-divergencia, szerkezettörés.
+
+### 2. Piaci helyzet
+`Erős emelkedő / csökkenő trend`, `Emelkedő / csökkenő trend`, `Oldalazó piac`, `Hirtelen árfolyammozgás`,
+`Alacsony volatilitás`, `Szélsőséges volatilitás`, `Gyenge / kiszámíthatatlan piac`, plusz jelzők: túlvett,
+túladott, hamis kitörés, trendforduló.
+**Kiszámíthatatlan helyzetben (hirtelen mozgás, alacsony / szélsőséges volatilitás, gyenge piac) nincs jelzés.**
+
+### 3. Mód és pontozás
+A piaci helyzet dönti el, milyen belépést keres a motor:
+- **trend** → csak trendirányú belépés visszahúzódás után (EMA 21/50 érintése, majd visszazárás);
+- **oldalazás** → visszafordulás a támasz/ellenállás szintről, túlnyúlt oszcillátorokkal;
+- **forduló** → trend elleni belépés csak megerősített szerkezettörés vagy divergencia esetén, nem erős trendben,
+  és magasabb pontszámmal.
+
+Hat csoport kap 0–1 közötti értéket, súlyozva (trend módban):
+trend 22% · lendület 18% · szerkezet 20% · Price Action 15% · volatilitás 10% · több idősík 15%.
+
+Minden indikátor „szavaz” (mellette / ellene / semleges). **Egyetértés** = mellette / (mellette + ellene).
+Ha ez a profil küszöbe alatt van (forex/kripto 70%, OTC 75%), nincs jelzés („ellentmondó indikátorok”).
+A pontszám: `100 × súlyozott összeg − (1 − egyetértés) × 30 − levonások`. Levonás jár pl. ellentétes
+gyertyaalakzatért, dojiért, közeli ellentétes szintért, túlnyúlt árért, friss kiugró gyertyáért, magas volatilitásért.
+
+| Pontszám | Minősítés |
+|---|---|
+| 90–100 | Nagyon erős megerősítés |
+| 80–89 | Erős megerősítés |
+| 70–79 | Gyenge lehetőség |
+| < 70 | Nincs jelzés |
+
+A minimális jelzési pontszám állítható (70–100, alapértelmezés 80).
+
+### 4. Több idősík
+| Belépés | Megerősítés |
+|---|---|
+| S30 | M1 + M5 |
+| M1 | M5 + M15 |
+| M5 | M15 + H1 |
+| M15 | H1 + H4 |
+
+Trend módban ellentétes magasabb idősíkú trend = vétó. Csak a jelzés pillanatáig **lezárt** magasabb idősíkú
+gyertyák számítanak.
+
+### 5. Jelzés, lejárat, kiértékelés
+- A jelzés csak **lezárt gyertya** után jöhet létre (gyertyazárás + ~2,5 mp a szolgáltató véglegesítésére).
+- **Belépési ár** = a jelzőgyertya záróára. **Ajánlott lejárat**: trend módban 3, egyébként 2 gyertya (S30-on 2 = 1 perc).
+- Lejáratkor a rendszer automatikusan lekéri a lejárati gyertyát, és a **záróára** alapján rögzíti: Sikeres /
+  Sikertelen / Döntetlen. Ha 15 percen belül sem érhető el, „Nem értékelhető” lesz, és nem számít a statisztikába.
+- A létrehozott jelzés elemzési adatai (pontszám, indoklás, indikátorok) **sosem módosulnak utólag**, a később
+  átrajzolódó ZigZag/Fractal pontok sem írják felül; lezáráskor csak az eredménymezők töltődnek ki, egyszer.
+- Túl sok jelzés ellen: eszköz+idősíkonként új jelzés csak az előző lejárta + beállítható szünet után,
+  nyitott jelzés mellett nincs újabb, és óránkénti összkorlát is van.
+- Forex napi rollover (UTC 20:55–22:10), elavult adat (piac zárva) és hiányos adatsor esetén nincs jelzés.
+
+### 6. Backtest
+Walk-forward: ugyanaz a motor fut gyertyáról gyertyára, mint élőben. Az indikátorok okozatiak, a ZigZag és Fractal
+pontok csak megerősítésük után számítanak, a magasabb idősíkból csak a lezárt gyertyák látszanak. Ezt egy teszt
+ellenőrzi is: a teljes sorozaton és a jelzés pillanatáig levágott sorozaton futtatott elemzésnek azonosnak kell lennie.
+Az eredmény: összes / sikeres / sikertelen / döntetlen, találati arány, eszközönként, idősíkonként, BUY és SELL
+külön, pontszám-sávonként, napi / heti / havi bontásban, valamint a leggyakoribb „miért nem volt jelzés” okok.
+
+**Találati arány = sikeres / (sikeres + sikertelen)** – csak ténylegesen ellenőrzött eredményekből.
+
+## Értesítések
+- weboldalon megjelenő értesítés (az erős jelzések kiemelve, a 90+ jelzések animált kerettel),
+- hangjelzés (BUY emelkedő, SELL ereszkedő hangsor; erős jelzésnél hosszabb),
+- böngésző push értesítés (Notification API; `localhost` vagy HTTPS kell),
+- opcionálisan csak erős (80+) jelzéseknél,
+- az **Előzmények** fülön minden korábbi jelzés visszanézhető, részletekkel.
+
+## Biztonság
+- A szerver alapból csak a helyi gépen érhető el (`HOST=127.0.0.1`). Hálózati eléréshez állíts be `ACCESS_TOKEN`-t.
+- Az API kulcsok csak a szerver `.env` fájljában vannak, a böngészőbe sosem kerülnek ki.
+- Az OTC betöltés külön kulccsal védett, időzítés-biztos összehasonlítással.
+- Szigorú Content-Security-Policy, `nosniff`, `X-Frame-Options: DENY`, útvonal-bejárás elleni védelem, 2 MB kérésméret-korlát.
+
+## REST API (röviden)
+| Metódus | Útvonal | Leírás |
+|---|---|---|
+| GET | `/api/status` | rendszer- és adatkapcsolat-állapot |
+| GET/PUT | `/api/settings` | beállítások |
+| POST | `/api/monitor/start`, `/api/monitor/stop` | figyelés indítása / leállítása |
+| GET | `/api/analyses` | figyelt párok utolsó elemzése |
+| GET | `/api/chart?asset=EURUSD&tf=M1` | gyertyák, rétegek, élő elemzés, jelzések |
+| GET | `/api/signals?asset=&tf=&direction=&result=` | jelzési előzmények |
+| GET | `/api/stats` | élő statisztika |
+| POST | `/api/backtest` | `{asset, tf, bars, minScore, cooldownCandles}` |
+| GET | `/api/backtests`, `/api/backtests/:id` | korábbi backtestek |
+| POST | `/api/ingest` | OTC adatbetöltés (`X-Ingest-Key` fejléc) |
+| GET | `/api/events` | valós idejű eseményfolyam (SSE) |
+
+## Tesztek
+`npm test` – indikátorok helyessége, jövőbeli adat kizárása, ZigZag stabilitás, adatminőség, OTC betöltés,
+szolgáltatói válaszok feldolgozása, jelzés-életciklus (gyertyazárás → jelzés → lejárat → kiértékelés), backtest
+helyessége, statisztika, beállítás-validálás, HTTP-biztonság.
+A tesztek mesterséges, determinisztikus gyertyasorokat használnak (`test/fixtures.js`); ezeket az alkalmazás soha
+nem használja élő adatként.

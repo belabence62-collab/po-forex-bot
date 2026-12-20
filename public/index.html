@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#070a14">
+  <title>SMART PRECISION AI PRO</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c5cff"/><stop offset="1" stop-color="#2f8cff"/></linearGradient></defs><path d="M4 22 L11 14 L16 18 L27 6" fill="none" stroke="url(#lg)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="27" cy="6" r="3" fill="#2f8cff"/></svg>
+      <div>
+        <div class="brand-name">SMART PRECISION <span>AI PRO</span></div>
+        <div class="brand-sub">Pocket Option piacelemző · csak jelzés, automatikus kereskedés nélkül</div>
+      </div>
+    </div>
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-view="dashboard" role="tab">Vezérlőpult</button>
+      <button class="tab" data-view="history" role="tab">Előzmények</button>
+      <button class="tab" data-view="stats" role="tab">Statisztika</button>
+      <button class="tab" data-view="backtest" role="tab">Backtest</button>
+      <button class="tab" data-view="settings" role="tab">Beállítások</button>
+    </nav>
+    <div class="top-right">
+      <div id="connPill" class="pill pill-bad" title="Kapcsolat a szerverrel"><i></i><span>Kapcsolódás…</span></div>
+      <button id="runBtn" class="btn btn-run" type="button">▶ Elemzés indítása</button>
+      <div id="clock" class="clock">--:--:--</div>
+    </div>
+  </header>
+
+  <main>
+    <!-- ================= VEZÉRLŐPULT ================= -->
+    <section id="view-dashboard" class="view active">
+      <div class="grid-main">
+        <div class="card chart-card">
+          <div class="card-head">
+            <div class="chart-controls">
+              <select id="chartAsset" aria-label="Eszköz"></select>
+              <div id="chartTf" class="seg" role="group" aria-label="Idősík"></div>
+              <div class="seg small" role="group" aria-label="Rétegek">
+                <label><input type="checkbox" id="ovEma" checked> EMA</label>
+                <label><input type="checkbox" id="ovBb" checked> BB</label>
+                <label><input type="checkbox" id="ovSr" checked> S/R</label>
+                <label><input type="checkbox" id="ovZz" checked> ZigZag</label>
+              </div>
+            </div>
+            <div class="chart-price">
+              <div id="chartPrice" class="big-price">—</div>
+              <div id="chartSource" class="muted small"></div>
+            </div>
+          </div>
+          <div id="chartWrap" class="chart-wrap">
+            <canvas id="chart"></canvas>
+            <div id="chartOverlay" class="chart-overlay hidden"></div>
+          </div>
+          <div class="chart-legend">
+            <span class="lg ema9">EMA 9</span><span class="lg ema21">EMA 21</span><span class="lg ema50">EMA 50</span><span class="lg ema200">EMA 200</span><span class="lg bb">Bollinger</span><span class="lg sr">Támasz / ellenállás</span><span class="lg zz">ZigZag (megerősített)</span>
+          </div>
+        </div>
+
+        <div class="side-col">
+          <div class="card score-card">
+            <div class="card-title">Elemzési pontszám <span id="scoreAsset" class="muted"></span></div>
+            <div class="score-wrap">
+              <div class="gauge" id="gauge"><svg viewBox="0 0 120 70"><path class="g-bg" d="M10 62 A50 50 0 0 1 110 62"/><path id="gArc" class="g-arc" d="M10 62 A50 50 0 0 1 110 62"/></svg><div class="g-val" id="gVal">—</div><div class="g-lbl" id="gLbl">Nincs elemzés</div></div>
+              <div class="score-split">
+                <div class="split buy"><span>BUY</span><b id="sBuy">—</b><small id="sBuyMode"></small></div>
+                <div class="split sell"><span>SELL</span><b id="sSell">—</b><small id="sSellMode"></small></div>
+              </div>
+            </div>
+            <div id="scoreWhy" class="why"></div>
+          </div>
+
+          <div class="card trend-card">
+            <div class="card-title">Piaci trend állapota</div>
+            <div id="trendBox" class="trend-box muted">Nincs adat</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card signals-card">
+        <div class="card-title">BUY és SELL jelzések <span class="muted small">(aktív és legutóbbi)</span></div>
+        <div id="activeSignals" class="signal-list"><div class="empty">Még nincs jelzés. A rendszer csak akkor jelez, ha minden feltétel teljesül – a minőség fontosabb, mint a mennyiség.</div></div>
+      </div>
+
+      <div class="grid-3">
+        <div class="card">
+          <div class="card-title">Aktív elemzések · figyelt eszközök</div>
+          <div class="table-wrap"><table class="tbl" id="analysesTbl">
+            <thead><tr><th>Eszköz</th><th>TF</th><th>Ár</th><th>Piaci helyzet</th><th>Magasabb TF</th><th>BUY</th><th>SELL</th><th>Állapot</th></tr></thead>
+            <tbody></tbody>
+          </table></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Statisztikai panel <span class="muted small">(ellenőrzött élő jelzések)</span></div>
+          <div id="miniStats" class="mini-stats"></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Rendszerállapot</div>
+          <div id="sysStatus" class="sys-status"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Jelzési előzmények <a href="#" data-goto="history" class="link small">összes →</a></div>
+        <div class="table-wrap"><table class="tbl" id="recentTbl"><thead><tr><th>Idő</th><th>Eszköz</th><th>TF</th><th>Irány</th><th>Pont</th><th>Belépő</th><th>Lejárat</th><th>Záró</th><th>Eredmény</th></tr></thead><tbody></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- ================= ELŐZMÉNYEK ================= -->
+    <section id="view-history" class="view">
+      <div class="card">
+        <div class="card-title">Jelzési előzmények</div>
+        <div class="filters">
+          <select id="hAsset"><option value="">Minden eszköz</option></select>
+          <select id="hTf"><option value="">Minden idősík</option></select>
+          <select id="hDir"><option value="">BUY + SELL</option><option>BUY</option><option>SELL</option></select>
+          <select id="hRes"><option value="">Minden eredmény</option><option value="WIN">Sikeres</option><option value="LOSS">Sikertelen</option><option value="DRAW">Döntetlen</option><option value="OPEN">Nyitott</option><option value="VOID">Nem értékelhető</option></select>
+          <button class="btn" id="hReload" type="button">Frissítés</button>
+        </div>
+        <div class="table-wrap"><table class="tbl" id="historyTbl"><thead><tr><th>Jelzés ideje</th><th>Eszköz</th><th>Piac</th><th>TF</th><th>Irány</th><th>Pont</th><th>Erősség</th><th>Trend</th><th>Belépő</th><th>Lejárat</th><th>Záró</th><th>Eredmény</th><th></th></tr></thead><tbody></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- ================= STATISZTIKA ================= -->
+    <section id="view-stats" class="view">
+      <div id="statsView"></div>
+    </section>
+
+    <!-- ================= BACKTEST ================= -->
+    <section id="view-backtest" class="view">
+      <div class="card">
+        <div class="card-title">Visszatesztelés (walk-forward, jövőbeli adat nélkül)</div>
+        <p class="muted small">A teszt ugyanazt az elemzőmotort futtatja gyertyáról gyertyára, mint élőben. Minden lépésben csak az adott gyertya záróidejéig ismert adat látszik; a magasabb idősíkból csak a lezárt gyertyák, a ZigZag/Fractal pontokból csak a megerősítettek. Az eredményt a lejárati gyertya záróára dönti el.</p>
+        <form id="btForm" class="filters">
+          <select id="btAsset" required></select>
+          <select id="btTf"></select>
+          <label>Gyertyák <input type="number" id="btBars" value="2000" min="300" max="10000" step="100"></label>
+          <label>Min. pont <input type="number" id="btMin" value="80" min="70" max="100"></label>
+          <label>Szünet (gyertya) <input type="number" id="btCd" value="2" min="0" max="20"></label>
+          <button class="btn btn-primary" id="btRun" type="submit">Backtest futtatása</button>
+        </form>
+        <div id="btProgress" class="progress hidden"><div></div></div>
+        <div id="btError" class="error hidden"></div>
+      </div>
+      <div id="btResult"></div>
+      <div class="card">
+        <div class="card-title">Korábbi futtatások</div>
+        <div class="table-wrap"><table class="tbl" id="btRuns"><thead><tr><th>Időpont</th><th>Eszköz</th><th>TF</th><th>Időszak</th><th>Min. pont</th><th>Jelzés</th><th>Találati arány</th><th></th></tr></thead><tbody></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- ================= BEÁLLÍTÁSOK ================= -->
+    <section id="view-settings" class="view">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">Figyelt eszközök</div>
+          <div class="asset-groups" id="assetGroups"></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Elemzés beállításai</div>
+          <div class="form">
+            <div class="field"><span>Idősíkok (belépés)</span><div id="setTf" class="checks"></div><small class="muted">Megerősítés: S30 → M1+M5, M1 → M5+M15, M5 → M15+H1, M15 → H1+H4</small></div>
+            <label class="field"><span>Minimális jelzési pontszám: <b id="minScoreVal">80</b></span><input type="range" id="setMin" min="70" max="100" step="1"><small class="muted">70–79: gyenge lehetőség · 80–89: erős · 90–100: nagyon erős. 70 alatt soha nincs jelzés.</small></label>
+            <label class="field"><span>Szünet jelzés után (gyertya)</span><input type="number" id="setCd" min="0" max="20"><small class="muted">Egy eszköz+idősíkon új jelzés csak az előző lejárta + ennyi gyertya után.</small></label>
+            <label class="field"><span>Max. jelzés óránként (összesen)</span><input type="number" id="setMax" min="1" max="60"></label>
+            <button class="btn btn-primary" id="saveSettings" type="button">Mentés</button>
+            <span id="saveMsg" class="muted small"></span>
+          </div>
+          <div class="card-title mt">Értesítések <span class="muted small">(ezen az eszközön)</span></div>
+          <div class="form">
+            <label class="switch"><input type="checkbox" id="nSound"> Hangjelzés</label>
+            <label class="switch"><input type="checkbox" id="nPush"> Böngésző push értesítés</label>
+            <label class="switch"><input type="checkbox" id="nStrongOnly"> Hang/push csak erős (80+) jelzésnél</label>
+            <div class="row"><button class="btn" id="nTest" type="button">Értesítés tesztelése</button><span id="pushState" class="muted small"></span></div>
+          </div>
+          <div class="card-title mt">Adatforrások</div>
+          <div id="providerList" class="sys-status"></div>
+          <p class="muted small">Az API kulcsokat a szerver <code>.env</code> fájljában kell megadni – a böngészőbe sosem kerülnek ki. OTC adat kizárólag a saját <code>/api/ingest</code> végponton érkezhet; adat nélkül OTC eszközre nincs jelzés.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+
+  <dialog id="detailDlg" class="dlg">
+    <div id="detailBody"></div>
+    <form method="dialog"><button class="btn">Bezárás</button></form>
+  </dialog>
+
+  <dialog id="tokenDlg" class="dlg">
+    <form id="tokenForm" method="dialog">
+      <div class="card-title">Hozzáférési kulcs szükséges</div>
+      <p class="muted small">A szerveren ACCESS_TOKEN van beállítva.</p>
+      <input type="password" id="tokenInput" autocomplete="current-password" placeholder="Hozzáférési kulcs">
+      <button class="btn btn-primary" value="ok">Belépés</button>
+    </form>
+  </dialog>
+
+  <footer class="foot muted small">
+    SMART PRECISION AI PRO · A jelzések elemzési célúak, nem befektetési tanácsok. A bináris opció magas kockázatú; a múltbeli találati arány nem garantálja a jövőbeli eredményt. Automatikus kereskedés nincs.
+  </footer>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
