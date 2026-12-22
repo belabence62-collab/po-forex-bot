@@ -9,6 +9,10 @@ Indítsd el a `FociElemzo-telepito.exe` fájlt (64 bites Windows 10 vagy 11, ren
 nem kell). Mindent tartalmaz, az asztalra tett ikonnal a böngészőben nyílik meg.
 Leállítás: a weboldal Kilépés gombja. Eltávolítás: Gépház > Alkalmazások.
 
+Ha a Windows alkalmazásvezérlése letiltja a telepítőt: a `letoltes/FociElemzo.zip` csomag
+csak aláírt programfájlokat tartalmaz. Csomagold ki, és indítsd a `python\pythonw.exe`
+programot az `app\foci_web.py` fájllal.
+
 A telepítő építése Linuxon: `telepito/epites.sh`, az eredmény a `dist` mappába kerül.
 
 ## Weboldal telepítő nélkül

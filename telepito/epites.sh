@@ -19,3 +19,8 @@ python3 -m pip install -q --no-deps --no-compile --target "$STAGE/python/Lib/sit
 cp foci.py foci_web.py foci.html FOCI.md telepito/foci.ico "$STAGE/app/"
 makensis -V2 -INPUTCHARSET UTF8 -DSTAGE="$PWD/$STAGE" -DOUT="$PWD/dist/FociElemzo-telepito.exe" telepito/telepito.nsi
 ls -lh dist/FociElemzo-telepito.exe
+# Telepítő nélküli csomag: csak aláírt programfájlok vannak benne (Python), ezért ott is
+# elindulhat, ahol a Windows alkalmazásvezérlése az aláíratlan telepítőt letiltja.
+rm -f dist/FociElemzo.zip
+(cd "$STAGE" && zip -qr9 ../../dist/FociElemzo.zip app python)
+ls -lh dist/FociElemzo.zip
