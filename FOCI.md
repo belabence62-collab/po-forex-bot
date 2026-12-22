@@ -3,7 +3,21 @@
 Megbecsüli egy meccs kimenetelét (hazai / döntetlen / vendég), a gólszámot és a pontos
 eredményt, és összeveti a fogadóirodák oddsaival. Csak Python 3 kell hozzá.
 
-## Használat
+## Telepítés Windowsra
+
+Indítsd el a `FociElemzo-telepito.exe` fájlt (64 bites Windows 10 vagy 11, rendszergazdai jog
+nem kell). Mindent tartalmaz, az asztalra tett ikonnal a böngészőben nyílik meg.
+Leállítás: a weboldal Kilépés gombja. Eltávolítás: Gépház > Alkalmazások.
+
+A telepítő építése Linuxon: `telepito/epites.sh`, az eredmény a `dist` mappába kerül.
+
+## Weboldal telepítő nélkül
+
+```
+python3 foci_web.py
+```
+
+## Parancssor
 
 ```
 python3 foci.py meccsek PL --napok 7
@@ -16,18 +30,9 @@ python3 foci.py ligak
 Ligák: PL, CH (angol 1-2.), BL (német), LL (spanyol), SA (olasz), L1 (francia),
 ERE (holland), POR (portugál). Csak azonos ligában játszó csapatok hasonlíthatók össze.
 
-## Telegram bot
-
-```
-TELEGRAM_BOT_TOKEN=... python3 foci_bot.py
-```
-
-Parancsok: `/elemzes Arsenal - Chelsea 1.95 3.60 4.00`, `/meccsek PL`, `/ligak`.
-A tokent csak környezeti változóban add meg (Railway: Variables), a kódba soha ne írd be.
-
 ## Virtuális foci
 
-`python3 foci.py virtualis 1.95 3.60 4.00` (a botban `/virtualis 1.95 3.60 4.00`) az oddsból
+`python3 foci.py virtualis 1.95 3.60 4.00` az oddsból
 kiszámolja a becsült valódi esélyeket és az iroda árrését. A virtuális meccseket
 véletlenszám-generátor sorsolja, ezért a korábbi eredményekből nem jósolhatók meg.
 

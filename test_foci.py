@@ -1,10 +1,13 @@
 import datetime as dt
+import http.client
+import json
 import random
+import threading
 
 import pytest
 
 import foci
-import foci_bot
+import foci_web
 
 D = dt.date
 
@@ -106,17 +109,45 @@ def test_analyse_and_fixtures_text(monkeypatch):
 
 
 def test_virtual():
-    text = foci_bot.handle("/virtualis 1,90 3.80 3.80")
+    text = foci.virtual([1.9, 3.8, 3.8])
     assert "Hazai @1.90: 50%" in text and "átlagosan 50 Ft" in text
-    assert foci_bot.handle("/virtualis").startswith("❗")
-    assert foci_bot.handle("/virtualis a b c").startswith("❗")
 
 
-def test_bot_parsing():
-    assert foci_bot.parse_match("Arsenal - Chelsea 1.95 3,60 4.00") == (
-        "Arsenal", "Chelsea", [1.95, 3.6, 4.0])
-    assert foci_bot.parse_match("Paris Saint-Germain vs Lens") == (
-        "Paris Saint-Germain", "Lens", None)
-    assert "Így írd" in foci_bot.handle("/elemzes Arsenal")
-    assert "PL" in foci_bot.handle("/ligak@valami_bot")
-    assert foci_bot.handle("szia") == foci_bot.HELP
+@pytest.fixture
+def web(monkeypatch):
+    seasons = league()
+    seasons[2024].append(foci.Match(dt.date.today(), "Eros FC", "Gyenge FC", None, None,
+                                    (1.2, 6.0, 12.0), "20:00"))
+    monkeypatch.setattr(foci, "load_league", lambda key, today=None: seasons)
+    server = foci_web.make_server(0)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+
+    def call(method, path, **headers):
+        c = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=10)
+        c.request(method, path, headers=headers)
+        r = c.getresponse()
+        body = r.read().decode()
+        return r.status, json.loads(body) if "json" in r.headers["Content-Type"] else body
+    yield call
+    server.shutdown()
+    server.server_close()
+
+
+def test_web_pages(web):
+    assert "<!DOCTYPE html>" in web("GET", "/")[1]
+    assert web("GET", "/api/ping")[1] == {"app": foci_web.APP_ID}
+    status, data = web("GET", "/api/meccsek?liga=PL&napok=7")
+    assert status == 200 and data["matches"][0]["home"] == "Eros FC"
+    status, data = web("GET", "/api/elemzes?liga=PL&hazai=Eros+FC&vendeg=Gyenge+FC")
+    assert status == 200 and data["best"] == 0 and data["odds"]["source"] == "piaci átlagodds"
+    status, data = web("GET", "/api/virtualis?o1=1,90&ox=3.80&o2=3.80")
+    assert status == 200 and data["market"][0] == pytest.approx(0.5)
+
+
+def test_web_rejects_bad_requests(web):
+    assert web("GET", "/api/virtualis?o1=a&ox=2&o2=3")[0] == 400
+    assert web("GET", "/api/elemzes?liga=PL&hazai=Eros&vendeg=Eros")[0] == 400
+    assert web("GET", "/api/elemzes?liga=PL&hazai=Eros&vendeg=Gyenge&o1=1.5")[0] == 400
+    assert web("GET", "/nincs")[0] == 404
+    assert web("GET", "/", Host="gonosz.example")[0] == 403      # DNS-átirányítás ellen
+    assert web("POST", "/api/leallit")[0] == 403                 # idegen oldal ne állítsa le

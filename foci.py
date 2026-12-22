@@ -17,6 +17,7 @@ import json
 import math
 import os
 import re
+import ssl
 import sys
 import time
 import unicodedata
@@ -94,6 +95,19 @@ def parse_matches(text, division):
     return out
 
 
+def ssl_context():
+    """A rendszer tanúsítványai, plusz a telepítővel érkező certifi csomag, ha van.
+
+    Friss Windowson a gyökértanúsítványok egy része még hiányozhat."""
+    context = ssl.create_default_context()
+    try:
+        import certifi
+        context.load_verify_locations(certifi.where())
+    except ImportError:
+        pass
+    return context
+
+
 def decode(raw):
     try:
         return raw.decode("utf-8-sig")
@@ -108,7 +122,8 @@ def fetch(path, base=BASE_URL, marker=b"HomeTeam"):
         with open(cached, "rb") as f:
             return decode(f.read())
     try:
-        with urllib.request.urlopen(f"{base}/{path}", timeout=20) as r:
+        with urllib.request.urlopen(f"{base}/{path}", timeout=20,
+                                    context=ssl_context()) as r:
             raw = r.read()
         if marker not in raw[:500]:
             raise ValueError("váratlan válasz a szervertől")
@@ -431,7 +446,8 @@ def warnings_for(model, asof, teams=()):
     return out
 
 
-def analyse(home_q, away_q, odds=None, league=None, today=None):
+def analysis(home_q, away_q, odds=None, league=None, today=None):
+    """Egy meccs elemzése adatként (ezt használja a parancssor és a weboldal is)."""
     today = today or dt.date.today()
     if odds:
         odds_analysis((0, 0, 0), odds)      # hibás odds derüljön ki letöltés előtt
@@ -444,37 +460,51 @@ def analyse(home_q, away_q, odds=None, league=None, today=None):
     source = "a megadott odds"
     if not odds and fixture and fixture.odds:
         odds, source = fixture.odds, "piaci átlagodds"
-    names = (f"Hazai ({home})", "Döntetlen", f"Vendég ({away})")
-    lines = [f"⚽ {home} - {away}", LEAGUES[key][2]
-             + (f", {fixture.date} {fixture.time}" if fixture else ""), "", "A modell esélyei:"]
-    lines += [f"{n}: {pct(q)}  (fair odds {1 / q:.2f})" for n, q in zip(names, p["1x2"])]
     # A visszateszten az oddsokból számolt esély pontosabb volt a modellnél,
     # ezért ha van odds, a végső becslés abból készül.
     o = odds_analysis(p["1x2"], odds) if odds else None
     final = o["market"] if o else p["1x2"]
-    best = max(range(3), key=lambda i: final[i])
     ranked = sorted(final, reverse=True)
+    return {
+        "home": home, "away": away, "league": LEAGUES[key][2],
+        "when": f"{fixture.date} {fixture.time}".strip() if fixture else "",
+        "model": p["1x2"], "final": final, "best": final.index(ranked[0]),
+        "close": ranked[0] - ranked[1] < 0.10, "xg": p["xg"],
+        "over": p["over"], "btts": p["btts"],
+        "scores": [(x, y, q) for (x, y), q in p["scores"]],
+        "form": (form(matches, home, today), form(matches, away, today)),
+        "odds": {"source": source, "values": odds, **o} if o else None,
+        "warnings": warnings_for(model, today, (home, away)),
+    }
+
+
+def analyse(home_q, away_q, odds=None, league=None, today=None):
+    a = analysis(home_q, away_q, odds, league, today)
+    names = (f"Hazai ({a['home']})", "Döntetlen", f"Vendég ({a['away']})")
+    o = a["odds"]
     note = " az oddsok alapján" if o else ""
-    if ranked[0] - ranked[1] < 0.10:
+    if a["close"]:
         note += " (szoros, nincs egyértelmű esélyes)"
-    lines += ["", f"Legvalószínűbb kimenetel: {names[best]}, {pct(final[best])}{note}",
-              f"Várható gólok: {p['xg'][0]:.2f} - {p['xg'][1]:.2f}",
-              "Gólszám: " + ", ".join(f"{n} felett {pct(q)}" for n, q in p["over"].items()),
-              f"Mindkét csapat szerez gólt: {pct(p['btts'])}",
-              "Pontos eredmény: " + ", ".join(f"{x}-{y} ({pct(q)})"
-                                              for (x, y), q in p["scores"]),
-              f"Forma (régi → új): {home}: {form(matches, home, today)} | "
-              f"{away}: {form(matches, away, today)}"]
+    lines = [f"⚽ {a['home']} - {a['away']}",
+             a["league"] + (f", {a['when']}" if a["when"] else ""), "", "A modell esélyei:"]
+    lines += [f"{n}: {pct(q)}  (fair odds {1 / q:.2f})" for n, q in zip(names, a["model"])]
+    lines += ["", f"Legvalószínűbb kimenetel: {names[a['best']]}, "
+                  f"{pct(a['final'][a['best']])}{note}",
+              f"Várható gólok: {a['xg'][0]:.2f} - {a['xg'][1]:.2f}",
+              "Gólszám: " + ", ".join(f"{n} felett {pct(q)}" for n, q in a["over"].items()),
+              f"Mindkét csapat szerez gólt: {pct(a['btts'])}",
+              "Pontos eredmény: " + ", ".join(f"{x}-{y} ({pct(q)})" for x, y, q in a["scores"]),
+              f"Forma (régi → új): {a['home']}: {a['form'][0]} | {a['away']}: {a['form'][1]}"]
     if o:
-        lines += ["", f"Odds összevetés - {source} (irodai árrés {100 * o['margin']:.1f}%):"]
-        for n, od, mk, mod, ev in zip(names, odds, o["market"], p["1x2"], o["ev"]):
+        lines += ["", f"Odds összevetés - {o['source']} (irodai árrés {100 * o['margin']:.1f}%):"]
+        for n, od, mk, mod, ev in zip(names, o["values"], o["market"], a["model"], o["ev"]):
             lines.append(f"{n} @{od:.2f}: piac {pct(mk)}, modell {pct(mod)}, "
                          f"várható érték {100 * ev:+.0f}%")
         if max(o["ev"]) > 0:
             lines.append(VALUE_NOTE)
         else:
             lines.append("A modell szerint egyik kimenetelre sem éri meg fogadni ezen az áron.")
-    lines += [""] + warnings_for(model, today, (home, away))
+    lines += [""] + a["warnings"]
     lines.append("Statisztikai becslés, nem garancia. Csak annyit kockáztass, amennyit "
                  "nyugodtan elveszíthetsz. 18+")
     return "\n".join(lines)
@@ -498,29 +528,42 @@ def virtual(odds):
     return "\n".join(lines)
 
 
-def fixtures(league, days=7, today=None):
+def upcoming_matches(league, days=7, today=None):
+    """Közelgő meccsek esélyekkel és a ligában szereplő csapatok, adatként."""
     today = today or dt.date.today()
     seasons = load_league(league, today)
+    current = seasons[max(seasons)]
     end = today + dt.timedelta(days=days)
-    upcoming = sorted((m for m in seasons[max(seasons)]
-                       if m.hg is None and today <= m.date <= end), key=lambda m: (m.date, m.time))
-    title = LEAGUES[league.upper()][2]
-    if not upcoming:
-        return f"{title}: nincs meccs a következő {days} napban."
+    found = sorted((m for m in current if m.hg is None and today <= m.date <= end),
+                   key=lambda m: (m.date, m.time))
     model = Model(flatten(seasons), today)
-    lines = [f"⚽ {title}, következő {days} nap (hazai / döntetlen / vendég)"]
+    return {
+        "league": LEAGUES[league.upper()][2],
+        "teams": sorted({t for m in current for t in (m.home, m.away)}),
+        "matches": [{"date": str(m.date), "time": m.time, "home": m.home, "away": m.away,
+                     "odds": m.odds, "model": model.predict(m.home, m.away)["1x2"]}
+                    for m in found],
+        "warnings": warnings_for(model, today),
+        "last_date": str(model.last_date),
+    }
+
+
+def fixtures(league, days=7, today=None):
+    u = upcoming_matches(league, days, today)
+    if not u["matches"]:
+        return f"{u['league']}: nincs meccs a következő {days} napban."
+    lines = [f"⚽ {u['league']}, következő {days} nap (hazai / döntetlen / vendég)"]
     day = None
-    for m in upcoming:
-        if m.date != day:
-            day = m.date
-            lines += ["", str(day)]
-        line = (f"{m.time} {m.home} - {m.away}: ".lstrip()
-                + " / ".join(pct(q) for q in model.predict(m.home, m.away)["1x2"]))
-        if m.odds:
-            line += "  [odds " + " / ".join(f"{o:.2f}" for o in m.odds) + "]"
+    for m in u["matches"]:
+        if m["date"] != day:
+            day = m["date"]
+            lines += ["", day]
+        line = (f"{m['time']} {m['home']} - {m['away']}: ".lstrip()
+                + " / ".join(pct(q) for q in m["model"]))
+        if m["odds"]:
+            line += "  [odds " + " / ".join(f"{o:.2f}" for o in m["odds"]) + "]"
         lines.append(line)
-    warn = warnings_for(model, today)
-    return "\n".join(lines + ([""] + warn if warn else []))
+    return "\n".join(lines + ([""] + u["warnings"] if u["warnings"] else []))
 
 
 def league_list():
