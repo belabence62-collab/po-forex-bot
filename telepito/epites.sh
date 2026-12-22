@@ -16,7 +16,7 @@ rm -rf "$STAGE"/python/{include,libs,Tools} \
   "$STAGE"/python/Lib/{test,idlelib,tkinter,turtledemo,ensurepip,lib2to3,site-packages}
 find "$STAGE/python" \( -name '*.pdb' -o -name '_test*.pyd' -o -name 'tcl*.dll' -o -name 'tk*.dll' \) -delete
 python3 -m pip install -q --no-deps --no-compile --target "$STAGE/python/Lib/site-packages" certifi
-cp foci.py foci_web.py foci.html FOCI.md telepito/foci.ico "$STAGE/app/"
+cp foci.py figyelo.py foci_web.py foci.html FOCI.md telepito/foci.ico "$STAGE/app/"
 makensis -V2 -INPUTCHARSET UTF8 -DSTAGE="$PWD/$STAGE" -DOUT="$PWD/dist/FociElemzo-telepito.exe" telepito/telepito.nsi
 ls -lh dist/FociElemzo-telepito.exe
 # Telepítő nélküli csomag: csak aláírt programfájlok vannak benne (Python), ezért ott is

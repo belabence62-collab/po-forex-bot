@@ -6,6 +6,7 @@ import threading
 
 import pytest
 
+import figyelo
 import foci
 import foci_web
 
@@ -114,7 +115,8 @@ def test_virtual():
 
 
 @pytest.fixture
-def web(monkeypatch):
+def web(monkeypatch, tmp_path):
+    monkeypatch.setenv("FOCI_DATA", str(tmp_path))
     seasons = league()
     seasons[2024].append(foci.Match(dt.date.today(), "Eros FC", "Gyenge FC", None, None,
                                     (1.2, 6.0, 12.0), "20:00"))
@@ -122,9 +124,9 @@ def web(monkeypatch):
     server = foci_web.make_server(0)
     threading.Thread(target=server.serve_forever, daemon=True).start()
 
-    def call(method, path, **headers):
+    def call(method, path, body=None, **headers):
         c = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=10)
-        c.request(method, path, headers=headers)
+        c.request(method, path, body, headers)
         r = c.getresponse()
         body = r.read().decode()
         return r.status, json.loads(body) if "json" in r.headers["Content-Type"] else body
@@ -151,3 +153,48 @@ def test_web_rejects_bad_requests(web):
     assert web("GET", "/nincs")[0] == 404
     assert web("GET", "/", Host="gonosz.example")[0] == 403      # DNS-átirányítás ellen
     assert web("POST", "/api/leallit")[0] == 403                 # idegen oldal ne állítsa le
+
+
+@pytest.mark.parametrize("text", [
+    "London - Paris 2:1", "London 2:1 Paris", "London\t2 - 1\tParis", "London vs Paris 2-1",
+    "London\n2:1\nParis", "2026.12.22 18:03 London - Paris 2:1 (1:0)",
+    "18:03\nLondon\n2:1\nParis", "London\tParis\t2:1", "London – Paris 2:1  1.90 3,50 3.80",
+])
+def test_watcher_formats(text):
+    found, failed = figyelo.parse(text)
+    assert [(m["home"], m["away"], m["hg"], m["ag"]) for m in found] == [("London", "Paris", 2, 1)]
+    assert not failed
+
+
+def test_watcher_parsing_details():
+    found, failed = figyelo.parse("22/12/2026 18:03 A1 - B1 0:0 1.90 3.50 3.80\nFejléc\n3:1 : 2:2")
+    assert found[0]["odds"] == [1.9, 3.5, 3.8] and found[0]["when"] == "22/12/2026 18:03"
+    assert len(found) == 1 and len(failed) == 1
+
+
+def test_streak_test_tells_pattern_from_chance():
+    def games(wins):
+        return [{"home": "A", "away": f"X{i}", "hg": int(w), "ag": int(not w)}
+                for i, w in enumerate(wins)]
+    rnd = random.Random(3)
+    assert figyelo.streak_test(games([rnd.random() < .5 for _ in range(300)]))["p"] > 0.05
+    assert figyelo.streak_test(games([i % 20 < 10 for i in range(300)]))["p"] < 0.01
+    assert "needed" in figyelo.streak_test(games([True] * 5))
+
+
+def test_watcher_api(web):
+    def post(path, data, **h):
+        return web("POST", path, json.dumps(data), **{"X-Foci": "1", **h})
+    text = "A csapat - B csapat 2:1 1.90 3.50 3.80\nB csapat - A csapat 0:3"
+    assert post("/api/figyelo/hozzaad", {"text": text})[1]["added"] == 2
+    assert post("/api/figyelo/hozzaad", {"text": text})[1]["skipped"] == 2
+    d = web("GET", "/api/figyelo?a=A+csapat&b=B+csapat")[1]
+    assert d["summary"]["n"] == 2 and d["h2h"]["home"] == 2
+    assert d["odds"]["favourite_roi"] == pytest.approx(0.9)
+    assert post("/api/figyelo/torles", {})[0] == 400
+    assert post("/api/figyelo/torles", {"index": 0})[0] == 200
+    assert web("GET", "/api/figyelo")[1]["summary"]["n"] == 1
+    assert post("/api/figyelo/torles", {"all": True})[0] == 200
+    assert web("GET", "/api/figyelo")[1]["summary"] is None
+    assert post("/api/figyelo/hozzaad", {"text": "semmi"})[0] == 400
+    assert web("POST", "/api/figyelo/torles", '{"all": true}')[0] == 403

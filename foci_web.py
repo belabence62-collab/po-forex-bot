@@ -15,6 +15,7 @@ import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import figyelo
 import foci
 
 APP_ID = "foci-elemzo"
@@ -60,12 +61,29 @@ def api_virtual(q):
     return {"odds": odds, **foci.odds_analysis((0, 0, 0), odds)}
 
 
+def watch_add(body):
+    return figyelo.add(str(body.get("text", "")), bool(body.get("repeats")))
+
+
+def watch_remove(body):
+    index = body.get("index")
+    if index is not None and not isinstance(index, int):
+        raise foci.FociError("Hibás sorszám.")
+    if index is None and body.get("all") is not True:
+        raise foci.FociError("Nincs megadva, mit töröljek.")
+    figyelo.remove(index)
+    return {"ok": True}
+
+
+POST_API = {"/api/figyelo/hozzaad": watch_add, "/api/figyelo/torles": watch_remove}
+MAX_BODY = 2_000_000
 API = {
     "/api/ping": lambda q: {"app": APP_ID},
     "/api/ligak": lambda q: [{"key": k, "name": v[2]} for k, v in foci.LEAGUES.items()],
     "/api/meccsek": api_matches,
     "/api/elemzes": api_analysis,
     "/api/virtualis": api_virtual,
+    "/api/figyelo": lambda q: figyelo.report(q.get("a", ""), q.get("b", "")),
 }
 
 
@@ -103,8 +121,11 @@ class Handler(BaseHTTPRequestHandler):
         if not action:
             self.send(404, {"error": "Nincs ilyen oldal."})
             return
+        self.run(lambda: action(dict(urllib.parse.parse_qsl(url.query))))
+
+    def run(self, action):
         try:
-            self.send(200, action(dict(urllib.parse.parse_qsl(url.query))))
+            self.send(200, action())
         except foci.FociError as e:
             self.send(400, {"error": str(e)})
         except ConnectionError:
@@ -117,8 +138,25 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.local():
             return
-        if self.path != "/api/leallit" or self.headers.get(HEADER) != "1":
+        if self.headers.get(HEADER) != "1":
             self.send(403, {"error": "Tiltott művelet."})
+            return
+        if self.path in POST_API:
+            try:
+                size = int(self.headers.get("Content-Length") or 0)
+                if not 0 < size <= MAX_BODY:
+                    raise ValueError
+                body = json.loads(self.rfile.read(size))
+                if not isinstance(body, dict):
+                    raise ValueError
+            except ValueError:
+                self.close_connection = True
+                self.send(400, {"error": "Hibás vagy túl nagy adat."})
+                return
+            self.run(lambda: POST_API[self.path](body))
+            return
+        if self.path != "/api/leallit":
+            self.send(404, {"error": "Nincs ilyen művelet."})
             return
         self.send(200, {"ok": True})
         threading.Thread(target=self.server.shutdown).start()

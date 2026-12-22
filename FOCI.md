@@ -40,6 +40,13 @@ ERE (holland), POR (portugál). Csak azonos ligában játszó csapatok hasonlít
 kiszámolja a becsült valódi esélyeket és az iroda árrését. A virtuális meccseket
 véletlenszám-generátor sorsolja, ezért a korábbi eredményekből nem jósolhatók meg.
 
+### Virtuális figyelő
+
+A weboldal Virtuális foci fülén bemásolhatók az eredmények (`Csapat A - Csapat B 2:1`, a
+végén akár odds is). A program elmenti őket, és kiszámolja a csapatok, az egymás elleni
+meccsek és a sorozatok statisztikáját. A fogadóoldalakat nem olvassa automatikusan, és
+nem ad tippet. A mentés helye: `%LOCALAPPDATA%\FociElemzoAdatok`, ezt az eltávolító nem törli.
+
 ## Hogyan számol
 
 Dixon-Coles gólmodell: minden csapatnak támadó- és védőereje van az idei és az előző

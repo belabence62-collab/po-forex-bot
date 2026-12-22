@@ -41,6 +41,9 @@ label{display:grid;gap:4px;font-size:14px;color:var(--soft);flex:1 1 130px}label
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 th,td{padding:7px 6px;text-align:right;border-top:1px solid var(--line)}th{font-weight:500;color:var(--soft);font-size:14px;border-top:0}
 th:first-child,td:first-child{text-align:left}
+textarea{font:inherit;color:inherit;width:100%;min-height:150px;border:1px solid var(--line);border-radius:8px;background:var(--card);padding:10px 12px;resize:vertical}
+.scroll{overflow-x:auto}.check{display:flex;gap:8px;align-items:center;margin:10px 0}.check input{width:auto}.stack{display:grid;gap:20px}
+.x{border:0;background:none;padding:2px 8px;color:var(--soft)}
 .warn{background:var(--warn);color:var(--warnink);border-radius:8px;padding:10px 12px;margin-top:14px;font-size:15px}
 footer{max-width:1180px;margin:auto;padding:0 20px 28px;color:var(--soft);font-size:14px}
 [hidden]{display:none!important}
@@ -84,6 +87,15 @@ footer{max-width:1180px;margin:auto;padding:0 20px 28px;color:var(--soft);font-s
     </div>
   </section>
   <section id="virt" role="tabpanel" aria-labelledby="tab-virt" class="cols" hidden>
+    <div class="stack">
+    <form class="card" id="wform">
+      <h2>Virtuális figyelő: eredmények felvétele</h2>
+      <p class="soft">Másold ide az eredményeket az oldalról (Ctrl+A, Ctrl+C, majd itt Ctrl+V), vagy írd be őket soronként. A végére odds is írható.</p>
+      <textarea id="wtext" aria-label="Eredmények" placeholder="Csapat A - Csapat B 2:1&#10;Csapat C - Csapat D 0:0  1.90 3.50 3.80"></textarea>
+      <label class="check"><input type="checkbox" id="wrep"><span>A már mentettel azonos meccseket is vegye fel</span></label>
+      <button class="main">Mentés</button>
+      <div id="wmsg" aria-live="polite"></div>
+    </form>
     <form class="card" id="vform">
       <h2>Mennyi a valódi esély?</h2>
       <div class="row odds">
@@ -95,6 +107,8 @@ footer{max-width:1180px;margin:auto;padding:0 20px 28px;color:var(--soft);font-s
       <p class="soft">A virtuális meccset véletlenszám-generátor sorsolja. A korábbi eredmények nem befolyásolják a következőt, ezért nincs olyan időpont vagy sorozat, ami után egy csapat esélyesebb lenne.</p>
     </form>
     <div class="card big" id="vresult" aria-live="polite" hidden></div>
+    </div>
+    <div class="card big" id="watch" aria-live="polite"></div>
   </section>
 </main>
 <footer>Statisztikai becslés, nem garancia. A 2025–26-os szezon 2916 meccsén a modell a kimenetelek 50,6%-át találta el, a fogadóirodák oddsai 52,5%-ot. Csak annyit kockáztass, amennyit nyugodtan elveszíthetsz. 18+</footer>
@@ -176,6 +190,52 @@ $("vform").onsubmit=async e=>{e.preventDefault();const box=$("vresult");box.hidd
     box.replaceChildren(el("h2",{},"Becsült valódi esélyek"),el("div",{className:"verdict"},`Legesélyesebb: ${names[best]}, ${pct(d.market[best])}`),
       ...bar(d.market,names),el("p",{},loss>0?`1000 Ft tétből hosszú távon átlagosan ${loss} Ft marad az irodánál, bármelyikre fogadsz.`:"Ezekben az oddsokban nincs irodai árrés. Ellenőrizd, jól írtad-e be őket."));
   }catch(err){box.replaceChildren(warn(err.message))}};
+async function post(path,body){
+  let r;try{r=await fetch(path,{method:"POST",headers:{"X-Foci":"1","Content-Type":"application/json"},body:JSON.stringify(body)})}
+  catch{throw Error("A program nem fut. Indítsd el újra a Foci elemző ikonnal.")}
+  const d=await r.json();if(!r.ok)throw Error(d.error);return d}
+const scroll=t=>el("div",{className:"scroll"},t);
+let pairA="",pairB="";
+async function loadWatch(){
+  const box=$("watch");
+  try{
+    const d=await api("/api/figyelo",{a:pairA,b:pairB}),s=d.summary;
+    box.replaceChildren(el("h2",{},"Eddigi eredmények"));
+    if(!s){box.append(el("p",{className:"soft"},"Még nincs mentett meccs. Vegyél fel néhányat, és itt megjelenik a statisztika."));return}
+    const share=c=>c.map(x=>x/s.n),names=["Hazai","Döntetlen","Vendég"];
+    box.append(el("div",{className:"verdict"},s.n+" meccs"),...bar(share(s.count),names),
+      el("p",{className:"soft"},`Átlagosan ${dec(s.goals)} gól. 2,5 gól felett: ${pct(s.over25)}. Mindkét csapat szerzett gólt: ${pct(s.btts)}.`));
+    const t=d.streak;box.append(el("h3",{},"Számít az előző meccs?"));
+    if(t.needed)box.append(el("p",{},`Még kevés az adat: ${t.pairs} egymást követő meccs van, legalább ${t.needed} kell.`));
+    else{const f=x=>x.rate===null?"–":pct(x.rate)+` (${x.n} eset)`;
+      box.append(table(["Nyert a csapat…","Arány"],[["győzelem után",f(t.after_win)],["nem nyert meccs után",f(t.after_other)]]),
+        el("p",{},t.p<.01?"Az eltérés nagyobb, mint amit a véletlen általában okoz. Ettől még nem biztos, hogy a jövőben is így lesz: gyűjts új meccseket, és nézd meg, azokon is látszik-e.":"Nincs kimutatható minta: a különbség a véletlennel is magyarázható. Az előző eredményből nem látszik, ki nyer legközelebb."))}
+    const o=d.odds;if(o){const r=Math.round(1000*o.favourite_roi);box.append(el("h3",{},`Oddsok és valóság (${o.n} meccs)`),
+      table(["Kimenetel","Odds szerint","Valóban"],names.map((n,i)=>[n,dec(o.expected[i],1),String(o.count[i])])),
+      el("p",{},`Ha minden meccsen 1000 Ft-ot teszel az esélyesre, meccsenként átlagosan ${Math.abs(r)} Ft ${r<0?"veszteséged":"nyereséged"} lett volna.`+(o.n<200?" Ennyi meccsnél ez még főleg szerencse kérdése.":"")))}
+    box.append(el("h3",{},"Két csapat egymás ellen"));
+    const pick=(v,set)=>{const x=el("select",{ariaLabel:"Csapat"},el("option",{value:""},"Válassz csapatot"),...d.teams.map(r=>r.team).sort((a,b)=>a.localeCompare(b,"hu")).map(n=>el("option",{value:n},n)));
+      x.value=v;x.style.flex="1 1 140px";x.onchange=()=>{set(x.value);loadWatch()};return x};
+    box.append(el("div",{className:"row"},pick(pairA,v=>pairA=v),pick(pairB,v=>pairB=v)));
+    if(d.h2h)box.append(...(d.h2h.n?[...bar([d.h2h.home,d.h2h.draw,d.h2h.away].map(x=>x/d.h2h.n),[pairA,"Döntetlen",pairB]),el("p",{className:"soft"},`${d.h2h.n} meccs, átlagosan ${dec(d.h2h.summary.goals)} gól.`)]:[el("p",{},"Ennek a két csapatnak nincs mentett közös meccse.")]));
+    box.append(el("h3",{},"Csapatok"),scroll(table(["Csapat","M","GY","D","V","Gólok","Nyerési arány"],d.teams.map(r=>[r.team,...[r.n,r.w,r.d,r.l].map(String),r.gf+"–"+r.ga,`${pct(r.w/r.n)} (${pct(r.low)}–${pct(r.high)})`]))),
+      el("p",{className:"soft"},"Zárójelben a bizonytalanság: ennyi meccs alapján a valódi arány nagyjából ebben a sávban van."),
+      el("h3",{},"Legutóbb felvett meccsek"),scroll(table(["Meccs","Eredmény",""],d.recent.map(m=>{
+        const x=el("button",{className:"x",type:"button",title:"Törlés",ariaLabel:`Törlés: ${m.home} – ${m.away}`},"✕");
+        x.onclick=async()=>{try{await post("/api/figyelo/torles",{index:m.index})}catch(e){alert(e.message)}loadWatch()};
+        return[(m.when?m.when+" ":"")+m.home+" – "+m.away,m.hg+"–"+m.ag,x]}))));
+    const all=el("button",{type:"button"},"Összes meccs törlése");
+    all.onclick=async()=>{if(!confirm(`Biztosan törlöd mind a ${s.n} mentett meccset? Nem lehet visszavonni.`))return;
+      try{await post("/api/figyelo/torles",{all:true})}catch(e){alert(e.message)}loadWatch()};
+    box.append(el("p",{},all));
+  }catch(e){box.replaceChildren(warn(e.message))}}
+$("wform").onsubmit=async e=>{e.preventDefault();
+  try{const d=await post("/api/figyelo/hozzaad",{text:$("wtext").value,repeats:$("wrep").checked});
+    $("wmsg").replaceChildren(el("p",{},`${d.added} meccs mentve.`+(d.skipped?` ${d.skipped} már megvolt, azokat kihagytam.`:"")));
+    if(d.failed.length)$("wmsg").append(warn("Ezeket a sorokat nem értettem: "+d.failed.join(" | ")));
+    $("wtext").value="";loadWatch();
+  }catch(err){$("wmsg").replaceChildren(warn(err.message))}};
+loadWatch();
 for(const[t,o]of[["real","virt"],["virt","real"]])$("tab-"+t).onclick=()=>{
   $(t).hidden=false;$(o).hidden=true;$("tab-"+t).ariaSelected="true";$("tab-"+o).ariaSelected="false"};
 $("quit").onclick=async()=>{try{await fetch("/api/leallit",{method:"POST",headers:{"X-Foci":"1"}})}catch{}
