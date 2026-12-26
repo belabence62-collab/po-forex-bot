@@ -48,7 +48,7 @@ code { font-family: var(--mono); background: rgba(255,255,255,.06); padding: 1px
   border-bottom: 1px solid var(--line);
 }
 .brand { display: flex; align-items: center; gap: 10px; min-width: 240px; }
-.logo { width: 34px; height: 34px; }
+.logo { width: 34px; height: 34px; border-radius: 8px; }
 .brand-name { font-weight: 800; letter-spacing: .06em; font-size: 15px; }
 .brand-name span { background: linear-gradient(90deg, var(--violet), var(--blue)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .brand-sub { font-size: 11px; color: var(--muted); }
@@ -275,4 +275,10 @@ main { padding: 18px 20px 30px; max-width: 1680px; margin: 0 auto; }
   .sig-grid { grid-template-columns: repeat(2, 1fr); }
   .big-price { font-size: 18px; }
   .card { padding: 12px; }
+}
+
+@media (max-width: 1420px) {
+  .brand-sub { display: none; }
+  .brand { min-width: 0; }
+  .tab { padding: 7px 10px; }
 }
