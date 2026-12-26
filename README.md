@@ -11,51 +11,19 @@ Több technikai indikátort egyetlen súlyozott algoritmusban kombinál, automat
 
 ---
 
-## Telepítés és indítás (ikonnal)
+## Gyors indítás
 
-Követelmény: **Node.js 20 vagy újabb** (ingyenes: https://nodejs.org/hu/download – az LTS verziót válaszd).
-Más program vagy npm csomag nem kell.
-
-1. Töltsd le és csomagold ki a `SmartPrecisionAIPro-v1.1.0.zip` fájlt egy tetszőleges mappába
-   (vagy: `npm run build` → `dist/` mappa).
-2. Indítás dupla kattintással:
-
-| Rendszer | Indító fájl |
-|---|---|
-| Windows | `Inditas.bat` |
-| macOS | `Inditas.command` (első alkalommal: jobb klikk → Megnyitás) |
-| Linux | `inditas.sh` |
-
-Az **első indításkor** a program automatikusan:
-- létrehozza a `.env` beállítófájlt (ebbe írd az adatforrás kulcsait, lásd lent),
-- létrehozza a **„SMART PRECISION AI PRO” indító ikont** a saját ikonjával:
-  - Windows: Asztal + Start menü,
-  - macOS: `~/Applications/SMART PRECISION AI PRO.app` + Asztal,
-  - Linux: alkalmazásmenü + Asztal,
-- és megnyitja a felületet **saját alkalmazásablakban** (Edge / Chrome / Brave / Chromium alkalmazás mód;
-  ha egyik sincs, az alapértelmezett böngészőben).
-
-Ezután elég az ikonra kattintani. Ha a rendszer már fut, az ikon csak az ablakot nyitja meg újra.
-A háttérben egy (Windows-on kis méretre tett) konzolablak fut – ennek bezárása állítja le a figyelést.
-
-Az ikon bármikor újra létrehozható: Windows-on `Ikon-letrehozasa.bat`, máshol `npm run shortcut`.
-
-**Telepítés alkalmazásként a böngészőből (PWA):** a felület jobb felső sarkában megjelenő **⤓ Telepítés** gombbal
-(vagy a böngésző címsorának telepítés ikonjával) a program saját ikonnal, külön ablakként is telepíthető –
-ugyanígy telefonon is („Hozzáadás a kezdőképernyőhöz”), ha a szerver elérhető onnan (lásd: Biztonság).
-
-Parancssorból:
+Követelmény: **Node.js 20.10+** (külső npm csomag nem kell).
 
 ```bash
-npm start            # indító (szerver + ablak + első indításkor ikon)
-npm run server       # csak a szerver, ablak nélkül → http://127.0.0.1:8080
-npm run shortcut     # indító ikon létrehozása
-npm run build        # kiadási ZIP csomag: dist/SmartPrecisionAIPro-v<verzió>.zip
-npm test             # automata tesztek
+git clone <repo> && cd po-forex-bot
+cp .env.example .env        # töltsd ki az adatforrás kulcsait (lásd lent)
+npm start                   # → http://127.0.0.1:8080
+npm test                    # automata tesztek
 ```
 
-Ezután a **Beállítások** fülön válaszd ki a figyelt eszközöket és idősíkokat, majd nyomd meg az
-**▶ Elemzés indítása** gombot.
+Nyisd meg a böngészőben a `http://127.0.0.1:8080` címet, a **Beállítások** fülön válaszd ki a figyelt eszközöket
+és idősíkokat, majd nyomd meg az **▶ Elemzés indítása** gombot.
 
 ## Adatforrások
 
@@ -100,13 +68,8 @@ késői ticket a szerver elutasít.
 
 ```
 po-forex-bot/
-├── Inditas.bat                  Windows indító (dupla kattintás)
-├── Ikon-letrehozasa.bat         Windows: indító ikon újra-létrehozása
-├── Inditas.command              macOS indító
-├── inditas.sh                   Linux indító
-├── launcher.js                  közös indító: szerver + alkalmazásablak + első indításkor ikon
-├── package.json                 npm start / server / shortcut / build / test
-├── .env.example                 beállítási minta (első indításkor automatikusan .env lesz belőle)
+├── package.json                 npm start / npm test
+├── .env.example                 beállítási minta (másold .env-re)
 ├── server/
 │   ├── index.js                 HTTP szerver, REST API, SSE eseményfolyam, biztonsági fejlécek
 │   ├── config.js                .env betöltés, alapbeállítások
@@ -129,13 +92,7 @@ po-forex-bot/
 │       ├── profiles.js          külön beállítás: normál forex / OTC / kripto
 │       └── analyzer.js          döntés: BUY / SELL / nincs jelzés
 ├── public/                      webes felület (index.html, css/app.css, js/app.js, chart.js, api.js, notify.js)
-│   ├── manifest.webmanifest     telepíthető alkalmazás (PWA) leírója
-│   ├── sw.js                    service worker (csak a felület fájljai; árfolyam sosem jön gyorsítótárból)
-│   └── icons/                   alkalmazásikon: icon.svg (forrás), PNG 16–512, maskable, apple-touch, icon.ico
-├── tools/
-│   ├── install-shortcut.js      indító ikon létrehozása (Windows .lnk, macOS .app + .icns, Linux .desktop)
-│   ├── build.js                 kiadási ZIP csomag készítése
-│   └── import-otc-csv.js        OTC előzmény betöltése CSV-ből
+├── tools/import-otc-csv.js      OTC előzmény betöltése CSV-ből
 ├── test/                        automata tesztek (node --test)
 └── data/                        futásidejű adatok (jelzések, beállítások, backtestek, OTC gyertyák) – nincs a git-ben
 ```

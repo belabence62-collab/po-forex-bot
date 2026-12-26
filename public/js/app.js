@@ -619,23 +619,4 @@ function renderAll() {
   renderSys();
 }
 
-// ---------- Telepíthető alkalmazás (PWA) ----------
-if ('serviceWorker' in navigator && window.isSecureContext) {
-  navigator.serviceWorker.register('/sw.js').catch((err) => console.warn('Service worker:', err.message));
-}
-let installPrompt = null;
-window.addEventListener('beforeinstallprompt', (e) => {
-  e.preventDefault();
-  installPrompt = e;
-  $('#installBtn').classList.remove('hidden');
-});
-$('#installBtn').addEventListener('click', async () => {
-  if (!installPrompt) return;
-  installPrompt.prompt();
-  await installPrompt.userChoice;
-  installPrompt = null;
-  $('#installBtn').classList.add('hidden');
-});
-window.addEventListener('appinstalled', () => toast({ title: 'Telepítve', body: 'A SMART PRECISION AI PRO saját ikonnal elindítható.' }));
-
 init();

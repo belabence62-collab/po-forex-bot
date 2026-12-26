@@ -27,7 +27,7 @@ const MIME = {
 };
 
 const SECURITY_HEADERS = {
-  'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+  'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'no-referrer',
   'X-Frame-Options': 'DENY',
@@ -197,36 +197,20 @@ export function createApp(cfg = loadConfig()) {
   return { server, monitor, providers, close };
 }
 
-/**
- * Szerver indítása (a `node server/index.js` és az indító `launcher.js` is ezt használja).
- * @returns {Promise<{app, url}>}
- */
-export function startServer(cfg = loadConfig()) {
+// Közvetlen indítás: `node server/index.js`
+if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
+  const cfg = loadConfig();
   if (cfg.host !== '127.0.0.1' && cfg.host !== 'localhost' && !cfg.accessToken) {
     console.warn('[figyelem] A szerver hálózaton elérhető (HOST=%s), de nincs ACCESS_TOKEN beállítva!', cfg.host);
   }
   const app = createApp(cfg);
-  return new Promise((resolve, reject) => {
-    app.server.once('error', (err) => { app.close(); reject(err); });
-    app.server.listen(cfg.port, cfg.host, () => {
-      app.monitor.start();
-      const host = cfg.host === '0.0.0.0' || cfg.host === '::' ? '127.0.0.1' : cfg.host;
-      const url = `http://${host}:${cfg.port}`;
-      console.log(`SMART PRECISION AI PRO fut: ${url}`);
-      const st = app.monitor.status().markets;
-      for (const [mkt, s] of Object.entries(st)) console.log(`  ${MARKET_LABELS[mkt].padEnd(20)} → ${s.name}${s.configured ? '' : '  (NINCS BEÁLLÍTVA: ' + s.message + ')'}`);
-      const shutdown = () => { console.log('\nLeállítás…'); app.close(); setTimeout(() => process.exit(0), 300); };
-      process.once('SIGINT', shutdown);
-      process.once('SIGTERM', shutdown);
-      resolve({ app, url });
-    });
+  app.monitor.start();
+  app.server.listen(cfg.port, cfg.host, () => {
+    console.log(`SMART PRECISION AI PRO fut: http://${cfg.host}:${cfg.port}`);
+    const st = app.monitor.status().markets;
+    for (const [mkt, s] of Object.entries(st)) console.log(`  ${MARKET_LABELS[mkt].padEnd(20)} → ${s.name}${s.configured ? '' : '  (NINCS BEÁLLÍTVA: ' + s.message + ')'}`);
   });
-}
-
-// Közvetlen indítás: `node server/index.js`
-if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
-  startServer().catch((err) => {
-    console.error(err.code === 'EADDRINUSE' ? `A port foglalt (${err.port}). Állíts be másik PORT-ot a .env fájlban.` : err.message);
-    process.exit(1);
-  });
+  const shutdown = () => { console.log('\nLeállítás…'); app.close(); setTimeout(() => process.exit(0), 300); };
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
 }
