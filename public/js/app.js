@@ -570,7 +570,7 @@ function renderSettings() {
     return `<div class="asset-group"><h4>${esc(label)} <span><a href="#" class="link small" data-all="${m}">mind</a> · <a href="#" class="link small" data-none="${m}">egyik sem</a></span></h4>
       <div class="checks">${list.map((a) => `<label title="${esc(a.note || '')}"><input type="checkbox" name="asset" value="${esc(a.id)}" ${s.assets.includes(a.id) ? 'checked' : ''}> ${esc(a.name)}</label>`).join('')}</div></div>`;
   });
-  $('#assetGroups').innerHTML = groups.join('') + '<p class="muted small">OTC eszközre csak akkor lesz jelzés, ha a saját adatgyűjtőd folyamatosan küld adatot a /api/ingest végpontra. Az OTC és a normál piac adatai sosem keverednek.</p>';
+  $('#assetGroups').innerHTML = `<div class="row"><button type="button" class="btn btn-xs" data-every="1">★ Minden pár (forex, OTC, kripto)</button><button type="button" class="btn btn-xs" data-every="0">Egyik sem</button><span class="muted small">${s.assets.length} / ${state.meta.assets.length} figyelve</span></div>` + groups.join('') + '<p class="muted small">OTC eszközre csak akkor lesz jelzés, ha a saját adatgyűjtőd folyamatosan küld adatot a /api/ingest végpontra. Az OTC és a normál piac adatai sosem keverednek.</p>';
   $('#setTf').innerHTML = state.meta.timeframes.map((tf) => `<label><input type="checkbox" name="tf" value="${tf}" ${s.timeframes.includes(tf) ? 'checked' : ''}> ${tf}</label>`).join('');
   $('#setMin').value = s.minScore; $('#minScoreVal').textContent = s.minScore;
   $('#setCd').value = s.cooldownCandles;
@@ -581,6 +581,8 @@ function renderSettings() {
   renderPushState();
 }
 $('#assetGroups').addEventListener('click', (e) => {
+  const ev = e.target.closest('[data-every]');
+  if (ev) { $$('input[name=asset]').forEach((c) => { c.checked = ev.dataset.every === '1'; }); return; }
   const a = e.target.closest('[data-all],[data-none]'); if (!a) return;
   e.preventDefault();
   const m = a.dataset.all || a.dataset.none;

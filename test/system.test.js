@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Monitor, sanitizeSettings } from '../server/monitor.js';
+import { Monitor, sanitizeSettings, ALL_ASSETS } from '../server/monitor.js';
 import { createApp } from '../server/index.js';
 import { runBacktestOnCandles } from '../server/backtest.js';
 import { computeSeries } from '../server/engine/features.js';
@@ -161,6 +161,24 @@ test('Backtest: a kimenet a lejárati gyertyából jön, jelzések nem fedik egy
     prevEnd = tr.closeTime + 2 * M;
   }
   assert.equal(r.stats.total, r.trades.length);
+});
+
+test('Minden pár figyelése: alapértelmezés és egyszeri átállás a régi beállításból', () => {
+  const fresh = tmp();
+  const m1 = new Monitor({ providers: { byMarket: {}, all: {}, custom: { save() {} }, for: () => null }, dataDir: fresh });
+  assert.equal(m1.settings.assets.length, ALL_ASSETS.length, 'új telepítésnél minden pár');
+  assert.ok(['forex', 'otc', 'crypto'].every((mk) => m1.settings.assets.some((id) => getAsset(id).market === mk)));
+  const old = tmp();
+  fs.writeFileSync(path.join(old, 'settings.json'), JSON.stringify({ assets: ['EURUSD'], timeframes: ['M5'], minScore: 85, payouts: { EURUSD: 90 } }));
+  const m2 = new Monitor({ providers: { byMarket: {}, all: {}, custom: { save() {} }, for: () => null }, dataDir: old });
+  assert.equal(m2.settings.assets.length, ALL_ASSETS.length, 'régi beállításból minden pár');
+  assert.deepEqual(m2.settings.timeframes, ['M5'], 'a többi beállítás megmarad');
+  assert.equal(m2.settings.payouts.EURUSD, 90);
+  // Az átállás egyszeri: utána a felhasználó választása marad
+  m2.updateSettings({ assets: ['BTCUSD'] });
+  const m3 = new Monitor({ providers: { byMarket: {}, all: {}, custom: { save() {} }, for: () => null }, dataDir: old });
+  assert.deepEqual(m3.settings.assets, ['BTCUSD']);
+  for (const d of [fresh, old]) fs.rmSync(d, { recursive: true });
 });
 
 test('Beállítások validálása', () => {

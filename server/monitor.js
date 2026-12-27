@@ -30,7 +30,13 @@ export class Monitor extends EventEmitter {
     this.store = new CandleStore();
     this.book = new SignalBook(path.join(dataDir, 'signals.json'));
     this.settingsFile = new JsonFile(path.join(dataDir, 'settings.json'), DEFAULT_SETTINGS);
-    this.settings = sanitizeSettings({ ...DEFAULT_SETTINGS, ...this.settingsFile.read() });
+    const stored = this.settingsFile.read();
+    this.settings = sanitizeSettings({ ...DEFAULT_SETTINGS, ...stored });
+    // Egyszeri átállás: a korábbi (pár eszközös) beállításból minden pár figyelése lesz
+    if (!(stored.assetsVersion >= 2)) {
+      this.settings = sanitizeSettings({ ...this.settings, assets: ASSETS.map((a) => a.id), assetsVersion: 2 });
+      try { this.settingsFile.writeNow(this.settings); } catch { /* a mappa később jön létre */ }
+    }
     this.backtestFile = new JsonFile(path.join(dataDir, 'backtests.json'), { runs: [] });
     this.backtests = this.backtestFile.read().runs || [];
     this.cooldown = new Cooldown(this.settings.cooldownCandles);
@@ -486,12 +492,13 @@ function httpError(status, message) {
 }
 
 export function sanitizeSettings(s) {
-  const assets = Array.isArray(s.assets) ? [...new Set(s.assets.filter((id) => getAsset(id)))].slice(0, 40) : DEFAULT_SETTINGS.assets;
+  const assets = Array.isArray(s.assets) ? [...new Set(s.assets.filter((id) => getAsset(id)))] : DEFAULT_SETTINGS.assets;
   const tfs = Array.isArray(s.timeframes) ? [...new Set(s.timeframes.filter((t) => ENTRY_TIMEFRAMES.includes(t)))] : DEFAULT_SETTINGS.timeframes;
   const num = (v, lo, hi, dflt) => (Number.isFinite(Number(v)) ? Math.max(lo, Math.min(hi, Math.round(Number(v)))) : dflt);
   return {
     running: Boolean(s.running),
     assets,
+    assetsVersion: Number(s.assetsVersion) || 1,
     timeframes: tfs.length ? tfs : ['M1'],
     minScore: num(s.minScore, MIN_SIGNAL_SCORE, 100, 80),
     cooldownCandles: num(s.cooldownCandles, 0, 20, 2),

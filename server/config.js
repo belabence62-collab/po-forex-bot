@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ASSETS } from './assets.js';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -39,7 +40,9 @@ export function loadConfig() {
 
 export const DEFAULT_SETTINGS = {
   running: false,
-  assets: ['EURUSD', 'GBPUSD', 'USDJPY', 'BTCUSD', 'ETHUSD'],
+  // Alapból MINDEN pár figyelve: normál forex, OTC és kripto
+  assets: ASSETS.map((a) => a.id),
+  assetsVersion: 2,
   timeframes: ['M1'],
   minScore: 80,
   cooldownCandles: 2,
