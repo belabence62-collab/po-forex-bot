@@ -44,4 +44,6 @@ export const DEFAULT_SETTINGS = {
   minScore: 80,
   cooldownCandles: 2,
   maxSignalsPerHour: 10,
+  minPayout: 85,
+  payouts: {},
 };

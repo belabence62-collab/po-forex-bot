@@ -27,6 +27,7 @@ const state = {
   chartData: null,
   chartBusy: false,
   view: 'dashboard',
+  pairsMarket: localStorage.getItem('spa.pairsMarket') || '',
   lastBacktest: null,
 };
 
@@ -56,6 +57,7 @@ async function init() {
   }
   buildSelectors();
   renderSettings();
+  renderPairs();
   renderRun();
   renderAll();
   loadStats();
@@ -67,8 +69,8 @@ async function init() {
   connectEvents({
     hello: (d) => { state.status = d.status; state.settings = d.settings; renderRun(); renderSys(); },
     status: (d) => { state.status = d; renderSys(); renderAnalyses(); },
-    settings: (d) => { state.settings = d; renderRun(); },
-    analysis: (a) => { state.analyses.set(`${a.asset}:${a.tf}`, a); renderAnalyses(); },
+    settings: (d) => { state.settings = d; renderRun(); renderPairs(); renderPayoutBadge(); },
+    analysis: (a) => { state.analyses.set(`${a.asset}:${a.tf}`, a); renderAnalyses(); renderPairs(); },
     signal: (s) => onSignal(s),
     'signal-closed': (s) => onSignalClosed(s),
     'backtest-progress': (p) => onBacktestProgress(p),
@@ -130,7 +132,7 @@ function buildSelectors() {
   $('#btTf').value = 'M1';
   $('#hTf').innerHTML = `<option value="">Minden idősík</option>${tfOpts}`;
 }
-$('#chartAsset').addEventListener('change', (e) => { state.chartAsset = e.target.value; localStorage.setItem('spa.chartAsset', state.chartAsset); state.chartData = null; refreshChart(true); });
+$('#chartAsset').addEventListener('change', (e) => selectChartAsset(e.target.value));
 $('#chartTf').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-tf]'); if (!b) return;
   state.chartTf = b.dataset.tf; localStorage.setItem('spa.chartTf', state.chartTf);
@@ -174,6 +176,7 @@ async function refreshChart(force = false) {
     }
     renderScore(a, d);
     renderTrend(a, d);
+    renderPayoutBadge();
   } catch (err) {
     $('#chartOverlay').innerHTML = `<div class="ov-box">${esc(err.message)}</div>`;
     $('#chartOverlay').classList.remove('hidden');
@@ -247,6 +250,7 @@ function renderTrend(a) {
 // ---------- Jelzések ----------
 function onSignal(s) {
   state.signals.unshift(s);
+  renderPairs();
   renderSignals();
   renderRecent();
   notifySignal(s, () => { showView('dashboard'); state.chartAsset = s.asset; $('#chartAsset').value = s.asset; state.chartTf = s.tf; $$('#chartTf button').forEach((x) => x.classList.toggle('active', x.dataset.tf === s.tf)); refreshChart(true); });
@@ -256,6 +260,7 @@ function onSignal(s) {
 function onSignalClosed(s) {
   const k = state.signals.findIndex((x) => x.id === s.id);
   if (k >= 0) state.signals[k] = s; else state.signals.unshift(s);
+  renderPairs();
   renderSignals();
   renderRecent();
   loadStats();
@@ -276,7 +281,7 @@ function signalCard(s) {
     <div class="sig-grid">
       <div><span>Belépési ár</span><b>${fmtP(s.entryPrice, s.asset)}</b></div>
       <div><span>Aktuális ár</span><b data-live="${esc(s.asset)}">${fmtP(s.currentPrice, s.asset)}</b></div>
-      <div><span>Lejárat</span><b>${fmtExp(s.expiryMs)}</b></div>
+      <div><span>Lejárat${s.payout ? ' · kifiz.' : ''}</span><b>${fmtExp(s.expiryMs)}${s.payout ? ` · ${s.payout}%` : ''}</b></div>
       <div><span>Trend</span><b>${esc(s.trendLabel)}</b></div>
       <div><span>Jelzés ideje</span><b>${fmtT(s.signalTime)}</b></div>
       <div><span>${open ? 'Hátralévő' : 'Eredmény'}</span><b>${open ? `<span class="countdown" data-exp="${s.expiresAt}">—</span>` : `<span class="res ${s.result}">${RES_LABEL[s.result]}</span>`}</b></div>
@@ -379,26 +384,27 @@ function renderAnalyses() {
     const a = state.analyses.get(`${p.asset}:${p.tf}`);
     const htf = a?.htf?.map((h) => `${h.tf}${h.dir == null ? '?' : h.dir > 0 ? '▲' : h.dir < 0 ? '▼' : '◆'}`).join(' ') || '—';
     let st;
-    if (a?.decision?.signal) st = `<span class="dir-${a.decision.direction}">${a.decision.direction} jelzés</span>`;
+    if (!p.payoutOk) st = `<span class="st-wait" title="${esc(p.message)}">${esc(p.message)}</span>`;
+    else if (a?.decision?.signal) st = `<span class="dir-${a.decision.direction}">${a.decision.direction} jelzés</span>`;
     else if (p.ok === false) st = `<span class="st-bad" title="${esc(p.message)}">${esc(p.message)}</span>`;
     else if (a?.decision?.why?.length) st = `<span class="st-wait" title="${esc(a.decision.why.join(' · '))}">${esc(a.decision.why[0])}</span>`;
     else st = `<span class="st-wait">${esc(p.message)}</span>`;
     return `<tr class="clickable" data-asset="${esc(p.asset)}" data-tf="${esc(p.tf)}">
-      <td><b>${esc(p.name)}</b></td><td>${esc(p.tf)}</td><td class="num">${fmtP(p.price, p.asset)}</td>
+      <td><b>${esc(p.name)}</b></td><td>${esc(p.tf)}</td><td class="num ${p.payoutOk ? 'st-ok' : 'st-wait'}">${p.payout != null ? p.payout + '%' : '—'}</td><td class="num">${fmtP(p.price, p.asset)}</td>
       <td>${a?.ready ? `<span class="regime-badge rb-sm ${regimeCls(a.regime)}">${esc(a.regimeLabel)}</span>` : '<span class="muted">—</span>'}</td>
       <td class="num">${esc(htf)}</td>
       <td class="sc ${scoreCls(a?.buy?.score ?? 0)}">${a?.buy ? a.buy.score.toFixed(0) : '—'}</td>
       <td class="sc ${scoreCls(a?.sell?.score ?? 0)}">${a?.sell ? a.sell.score.toFixed(0) : '—'}</td>
       <td class="reason-cell">${st}</td></tr>`;
   });
-  $('#analysesTbl tbody').innerHTML = rows.join('') || '<tr><td colspan="8" class="muted">Nincs kiválasztott eszköz (Beállítások)</td></tr>';
+  $('#analysesTbl tbody').innerHTML = rows.join('') || '<tr><td colspan="9" class="muted">Nincs kiválasztott eszköz (Beállítások vagy ★ a párlistában)</td></tr>';
 }
 $('#analysesTbl').addEventListener('click', (e) => {
   const r = e.target.closest('tr[data-asset]'); if (!r) return;
   state.chartAsset = r.dataset.asset; state.chartTf = r.dataset.tf;
   $('#chartAsset').value = state.chartAsset;
   $$('#chartTf button').forEach((x) => x.classList.toggle('active', x.dataset.tf === state.chartTf));
-  state.chartData = null; refreshChart(true);
+  state.chartData = null; refreshChart(true); renderPairs();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 });
 
@@ -439,16 +445,21 @@ function renderMiniStats() {
     <div class="kpi"><span>BUY arány</span><b>${rate(s.byDirection.BUY)}</b></div>
     <div class="kpi"><span>SELL arány</span><b>${rate(s.byDirection.SELL)}</b></div>
     <div class="kpi"><span>Nyitott</span><b>${s.open}</b></div>
-    <div class="kpi"><span>Döntetlen / érvénytelen</span><b>${s.draws} / ${s.void}</b></div>`;
+    <div class="kpi"><span>Döntetlen / érvénytelen</span><b>${s.draws} / ${s.void}</b></div>
+    <div class="kpi ${netCls(s)}"><span>Nettó (tét-egység)</span><b>${fmtNet(s)}</b></div>
+    <div class="kpi"><span>Nullszaldó kell</span><b>${s.breakEven != null ? s.breakEven.toFixed(1) + '%' : '—'}</b></div>`;
 }
 
 function breakdown(title, map, labelFn = (k) => k) {
   const entries = Object.entries(map || {});
   if (!entries.length) return `<div class="card"><div class="card-title">${esc(title)}</div><div class="muted small">Nincs adat</div></div>`;
-  return `<div class="card"><div class="card-title">${esc(title)}</div><div class="table-wrap"><table class="tbl"><thead><tr><th></th><th>Összes</th><th>Sikeres</th><th>Sikertelen</th><th>Dönt.</th><th>Találati arány</th><th></th></tr></thead><tbody>
-    ${entries.map(([k, b]) => `<tr><td><b>${esc(labelFn(k))}</b></td><td>${b.total}</td><td class="st-ok">${b.wins}</td><td class="st-bad">${b.losses}</td><td>${b.draws}</td><td class="num">${rate(b)}</td><td><div class="bar"><i data-w="${b.winRate ?? 0}"></i></div></td></tr>`).join('')}
+  return `<div class="card"><div class="card-title">${esc(title)}</div><div class="table-wrap"><table class="tbl"><thead><tr><th></th><th>Összes</th><th>Sikeres</th><th>Sikertelen</th><th>Dönt.</th><th>Találati arány</th><th>Nettó</th><th></th></tr></thead><tbody>
+    ${entries.map(([k, b]) => `<tr><td><b>${esc(labelFn(k))}</b></td><td>${b.total}</td><td class="st-ok">${b.wins}</td><td class="st-bad">${b.losses}</td><td>${b.draws}</td><td class="num">${rate(b)}</td><td class="num ${netCls(b)}">${fmtNet(b)}</td><td><div class="bar"><i data-w="${b.winRate ?? 0}"></i></div></td></tr>`).join('')}
   </tbody></table></div></div>`;
 }
+
+function netCls(b) { return b?.payoutN ? (b.net > 0 ? 'win' : b.net < 0 ? 'loss' : '') : ''; }
+function fmtNet(b) { return b?.payoutN ? `${b.net > 0 ? '+' : ''}${b.net.toFixed(2)}` : '—'; }
 
 function statsBlock(s, title, live) {
   const kpis = `<div class="card"><div class="card-title">${esc(title)}</div><div class="kpi-row">
@@ -457,9 +468,11 @@ function statsBlock(s, title, live) {
     <div class="kpi loss"><span>Sikertelen</span><b>${s.losses}</b></div>
     <div class="kpi"><span>Döntetlen</span><b>${s.draws}</b></div>
     <div class="kpi rate"><span>Találati arány</span><b>${rate(s)}</b></div>
+    <div class="kpi"><span>Nullszaldós arány${s.avgPayout != null ? ` (${s.avgPayout}% kifiz.)` : ''}</span><b>${s.breakEven != null ? s.breakEven.toFixed(1) + '%' : '—'}</b></div>
+    <div class="kpi ${netCls(s)}"><span>Nettó eredmény (tét-egység)</span><b>${fmtNet(s)}</b></div>
     ${live ? `<div class="kpi"><span>Nyitott</span><b>${s.open}</b></div><div class="kpi"><span>Nem értékelhető</span><b>${s.void}</b></div>` : ''}
     </div>
-    <p class="muted small">Találati arány = sikeres / (sikeres + sikertelen). Csak ténylegesen ellenőrzött, lezárt jelzések számítanak; a döntetlen és a nem értékelhető jelzés nem számít bele.</p>
+    <p class="muted small">Nettó eredmény: 1 egység téttel számolva – nyerésnél +kifizetés%, vesztésnél −1, döntetlennél 0. Nullszaldós arány = 1 / (1 + kifizetés): ennél magasabb találati arány kell, hogy a jelzések ne veszítsenek pénzt. Találati arány = sikeres / (sikeres + sikertelen). Csak ténylegesen ellenőrzött, lezárt jelzések számítanak; a döntetlen és a nem értékelhető jelzés nem számít bele.</p>
     <div class="card-title mt">Mozgó találati arány (utolsó 20 jelzés)</div><canvas class="sparkline" data-spark="${live ? 'live' : 'bt'}"></canvas></div>`;
   return `${kpis}
     <div class="grid-2">${breakdown('BUY és SELL külön', s.byDirection)}${breakdown('Pontszám-sávonként', s.byGrade)}</div>
@@ -503,7 +516,7 @@ $('#btForm').addEventListener('submit', async (e) => {
   $('#btProgress').classList.remove('hidden');
   $('#btProgress div').style.width = '3%';
   try {
-    const run = await api('/api/backtest', { method: 'POST', timeoutMs: 300_000, body: { asset: $('#btAsset').value, tf: $('#btTf').value, bars: Number($('#btBars').value), minScore: Number($('#btMin').value), cooldownCandles: Number($('#btCd').value) } });
+    const run = await api('/api/backtest', { method: 'POST', timeoutMs: 300_000, body: { asset: $('#btAsset').value, tf: $('#btTf').value, bars: Number($('#btBars').value), minScore: Number($('#btMin').value), cooldownCandles: Number($('#btCd').value), payout: Number($('#btPay').value) } });
     showBacktest(run);
     loadBacktests();
   } catch (err) {
@@ -525,7 +538,7 @@ function showBacktest(run) {
   const regimes = Object.entries(run.regimes || {}).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<span class="flag">${esc(k)}: ${v}</span>`).join('');
   $('#btResult').innerHTML = `
     <div class="card"><div class="card-title">Eredmény: ${esc(run.assetName)} · ${esc(run.tf)} · ${esc(run.source)}</div>
-      <p class="muted small">Időszak: ${fmtDT(run.from)} – ${fmtDT(run.to)} · ${run.analyzedBars} elemzett gyertya · min. pont ${run.minScore} · szünet ${run.cooldownCandles} gyertya · motor ${esc(run.engine)}</p>
+      <p class="muted small">Időszak: ${fmtDT(run.from)} – ${fmtDT(run.to)} · ${run.analyzedBars} elemzett gyertya · min. pont ${run.minScore} · szünet ${run.cooldownCandles} gyertya${run.payout ? ` · kifizetés ${run.payout}%` : ''} · motor ${esc(run.engine)}</p>
       <div>${regimes}</div></div>
     ${statsBlock(run.stats, 'Backtest statisztika', false)}
     <div class="grid-2">
@@ -561,6 +574,7 @@ function renderSettings() {
   $('#setTf').innerHTML = state.meta.timeframes.map((tf) => `<label><input type="checkbox" name="tf" value="${tf}" ${s.timeframes.includes(tf) ? 'checked' : ''}> ${tf}</label>`).join('');
   $('#setMin').value = s.minScore; $('#minScoreVal').textContent = s.minScore;
   $('#setCd').value = s.cooldownCandles;
+  $('#setMinPay').value = s.minPayout;
   $('#setMax').value = s.maxSignalsPerHour;
   const p = getPrefs();
   $('#nSound').checked = p.sound; $('#nPush').checked = p.push; $('#nStrongOnly').checked = p.strongOnly;
@@ -581,10 +595,12 @@ $('#saveSettings').addEventListener('click', async () => {
     minScore: Number($('#setMin').value),
     cooldownCandles: Number($('#setCd').value),
     maxSignalsPerHour: Number($('#setMax').value),
+    minPayout: Math.max(85, Number($('#setMinPay').value) || 85),
   };
   try {
     state.settings = await api('/api/settings', { method: 'PUT', body });
     renderSettings();
+    renderPairs();
     $('#saveMsg').textContent = `Mentve ${fmtT(Date.now())} · ${state.settings.assets.length} eszköz × ${state.settings.timeframes.length} idősík`;
     state.status = await api('/api/status');
     renderAnalyses(); renderSys();
@@ -610,6 +626,155 @@ $('#nTest').addEventListener('click', () => {
   toast({ title: 'Teszt értesítés', body: 'Így jelenik meg egy jelzés értesítése. (Ez nem valódi jelzés.)', cls: 'info strong' });
   if (getPrefs().push && pushState() === 'granted') new Notification('SMART PRECISION AI PRO – teszt', { body: 'A push értesítés működik. (Ez nem valódi jelzés.)', icon: '/favicon.svg' });
 });
+
+// ---------- Lehetséges párok (jobb oldali lista) + kifizetés ----------
+const payoutOf = (id) => { const v = state.settings?.payouts?.[id]; return Number.isFinite(v) ? v : null; };
+const payoutOk = (id) => { const v = payoutOf(id); return v !== null && v >= (state.settings?.minPayout ?? 85); };
+
+/** Az eszköz legjobb (legfrissebb) elemzése bármely figyelt idősíkon. */
+function bestAnalysis(assetId) {
+  let best = null;
+  for (const a of state.analyses.values()) {
+    if (a.asset !== assetId || !a.ready) continue;
+    const sc = Math.max(a.buy?.score ?? 0, a.sell?.score ?? 0);
+    if (!best || sc > best.sc) best = { a, sc };
+  }
+  return best;
+}
+
+function renderPairs() {
+  if (!state.meta || !state.settings) return;
+  const minPay = state.settings.minPayout;
+  if (document.activeElement !== $('#minPayout')) $('#minPayout').value = minPay;
+  const onlyOk = $('#pairsOnlyOk').checked;
+  const watched = new Set(state.settings.assets);
+  const openBy = new Map(state.signals.filter((x) => x.status === 'OPEN').map((x) => [x.asset, x]));
+  let list = state.meta.assets.filter((a) => !state.pairsMarket || a.market === state.pairsMarket);
+  const all = list.length;
+  if (onlyOk) list = list.filter((a) => payoutOk(a.id));
+  // Sorrend: nyitott jelzés → kifizetés (csökkenő) → név
+  list.sort((x, y) => (openBy.has(y.id) - openBy.has(x.id)) || ((payoutOf(y.id) ?? -1) - (payoutOf(x.id) ?? -1)) || x.name.localeCompare(y.name));
+  $('#pairsCount').textContent = `${list.length} / ${all} · min. ${minPay}%`;
+  const focused = document.activeElement?.classList.contains('pay-in') ? document.activeElement.dataset.asset : null;
+  if (focused) return; // gépelés közben nem rajzoljuk újra
+  $('#pairsList').innerHTML = list.length ? list.map((a) => {
+    const pay = payoutOf(a.id);
+    const ok = payoutOk(a.id);
+    const b = bestAnalysis(a.id);
+    const sig = openBy.get(a.id);
+    const dir = b ? (b.a.buy.score >= b.a.sell.score ? 'BUY' : 'SELL') : null;
+    const score = sig ? `<span class="pr-sig dir-${sig.direction}">${sig.direction} ${sig.score.toFixed(0)}</span>`
+      : b ? `<span class="sc ${scoreCls(b.sc)}" title="${esc(b.a.tf)} · ${esc(b.a.regimeLabel)}">${dir === 'BUY' ? '▲' : '▼'}${b.sc.toFixed(0)}</span>` : '<span class="muted">—</span>';
+    return `<div class="pair-row ${ok ? 'ok' : pay === null ? 'unset' : 'low'} ${a.id === state.chartAsset ? 'active' : ''} ${sig ? 'has-sig' : ''}" data-asset="${esc(a.id)}">
+      <button type="button" class="star ${watched.has(a.id) ? 'on' : ''}" data-star="${esc(a.id)}" title="${watched.has(a.id) ? 'Figyelés kikapcsolása' : 'Figyelés bekapcsolása'}">★</button>
+      <span class="pr-name" data-open="${esc(a.id)}"><b>${esc(a.name)}</b><i class="mk mk-${a.market}">${a.market === 'forex' ? 'FX' : a.market === 'otc' ? 'OTC' : 'KRIPTO'}</i></span>
+      <span class="pr-pay"><input class="pay-in" type="number" min="1" max="100" step="1" inputmode="numeric" data-asset="${esc(a.id)}" value="${pay ?? ''}" placeholder="?" aria-label="${esc(a.name)} kifizetés %">%</span>
+      <span class="pr-score">${score}</span>
+    </div>`;
+  }).join('') : `<div class="empty small">Nincs ${minPay}% vagy nagyobb kifizetésű pár${state.pairsMarket ? ' ebben a piactípusban' : ''}. Kapcsold ki a „csak a minimumot elérő párok” szűrőt, és írd be a párok kifizetését.</div>`;
+}
+
+let saveTimer = null;
+const pendingPayouts = {};
+function queueSettingsSave(patch) {
+  Object.assign(pendingPayouts, patch.payouts || {});
+  const rest = { ...patch }; delete rest.payouts;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    const payouts = { ...(state.settings.payouts || {}) };
+    for (const [k, v] of Object.entries(pendingPayouts)) { if (v === null) delete payouts[k]; else payouts[k] = v; delete pendingPayouts[k]; }
+    try {
+      state.settings = await api('/api/settings', { method: 'PUT', body: { ...rest, payouts } });
+      state.status = await api('/api/status');
+      renderPairs(); renderAnalyses(); renderSettings(); renderPayoutBadge();
+    } catch (err) { toast({ title: 'Mentési hiba', body: err.message, cls: 'sell' }); }
+  }, 500);
+}
+
+$('#pairsMarket').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-m]'); if (!b) return;
+  state.pairsMarket = b.dataset.m; localStorage.setItem('spa.pairsMarket', state.pairsMarket);
+  $$('#pairsMarket button').forEach((x) => x.classList.toggle('active', x === b));
+  renderPairs();
+});
+$$('#pairsMarket button').forEach((x) => x.classList.toggle('active', x.dataset.m === state.pairsMarket));
+$('#pairsOnlyOk').addEventListener('change', renderPairs);
+$('#minPayout').addEventListener('change', (e) => {
+  const v = Math.max(85, Math.min(100, Math.round(Number(e.target.value) || 85)));
+  e.target.value = v;
+  queueSettingsSave({ minPayout: v });
+});
+$('#pairsList').addEventListener('change', (e) => {
+  const inp = e.target.closest('.pay-in'); if (!inp) return;
+  const raw = inp.value.trim();
+  const v = raw === '' ? null : Math.max(1, Math.min(100, Math.round(Number(raw))));
+  if (v !== null && !Number.isFinite(v)) return;
+  if (v !== null) inp.value = v;
+  state.settings.payouts = { ...state.settings.payouts };
+  if (v === null) delete state.settings.payouts[inp.dataset.asset]; else state.settings.payouts[inp.dataset.asset] = v;
+  queueSettingsSave({ payouts: { [inp.dataset.asset]: v } });
+});
+$('#pairsList').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.classList.contains('pay-in')) e.target.blur(); });
+$('#pairsList').addEventListener('focusout', (e) => { if (e.target.classList.contains('pay-in')) setTimeout(renderPairs, 50); });
+$('#pairsList').addEventListener('click', (e) => {
+  const star = e.target.closest('[data-star]');
+  if (star) {
+    const id = star.dataset.star;
+    const set = new Set(state.settings.assets);
+    if (set.has(id)) set.delete(id); else set.add(id);
+    state.settings.assets = [...set];
+    star.classList.toggle('on');
+    if (set.has(id) && !payoutOk(id)) toast({ title: `${assetName(id)} figyelve`, body: `Jelzés csak akkor lesz, ha a kifizetése legalább ${state.settings.minPayout}% – írd be a pár mellé.` });
+    queueSettingsSave({ assets: state.settings.assets });
+    return;
+  }
+  const row = e.target.closest('[data-open]');
+  if (row) selectChartAsset(row.dataset.open);
+});
+$('#bulkBtn').addEventListener('click', () => {
+  const v = Math.round(Number($('#bulkPayout').value));
+  if (!Number.isFinite(v) || v < 1 || v > 100) { toast({ title: 'Kifizetés', body: 'Adj meg egy 1 és 100 közötti százalékot.', cls: 'info' }); return; }
+  const ids = $$('#pairsList .pair-row').map((r) => r.dataset.asset);
+  if (!ids.length) return;
+  const patch = Object.fromEntries(ids.map((id) => [id, v]));
+  state.settings.payouts = { ...state.settings.payouts, ...patch };
+  queueSettingsSave({ payouts: patch });
+  renderPairs();
+  toast({ title: 'Kifizetés beállítva', body: `${ids.length} pár: ${v}%` });
+});
+
+function selectChartAsset(id) {
+  state.chartAsset = id;
+  localStorage.setItem('spa.chartAsset', id);
+  $('#chartAsset').value = id;
+  state.chartData = null;
+  refreshChart(true);
+  renderPairs();
+}
+
+function renderPayoutBadge() {
+  const el = $('#chartPayout');
+  const v = payoutOf(state.chartAsset);
+  el.classList.remove('hidden', 'ok', 'low');
+  if (v === null) { el.textContent = 'kifiz. ?'; el.title = 'Ennek a párnak nincs megadva a kifizetése'; el.classList.add('low'); return; }
+  el.textContent = `${v}%`;
+  el.title = payoutOk(state.chartAsset) ? 'Kifizetés eléri a minimumot' : `Kifizetés a minimum (${state.settings.minPayout}%) alatt – nincs jelzés`;
+  el.classList.add(payoutOk(state.chartAsset) ? 'ok' : 'low');
+}
+
+// ---------- Nagy nézet ----------
+function setBig(on) {
+  const el = $('#dashMain');
+  el.classList.toggle('focus', on);
+  document.body.classList.toggle('no-scroll', on);
+  $('#bigBtn').textContent = on ? '✕ Kis nézet' : '⛶ Nagy nézet';
+  if (on && el.requestFullscreen && !document.fullscreenElement) el.requestFullscreen().catch(() => {});
+  if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  setTimeout(() => chart.draw(), 60);
+}
+$('#bigBtn').addEventListener('click', () => setBig(!$('#dashMain').classList.contains('focus')));
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && $('#dashMain').classList.contains('focus')) setBig(false); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#dashMain').classList.contains('focus')) setBig(false); });
 
 // ---------- Összes ----------
 function renderAll() {

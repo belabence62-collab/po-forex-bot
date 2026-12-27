@@ -157,6 +157,16 @@ test('Statisztika: a találati arány csak ellenőrzött nyertes/vesztes alapjá
   assert.equal(s.byGrade['90-100'].total, 1);
 });
 
+test('Statisztika: nettó eredmény és nullszaldós arány a kifizetésből', () => {
+  const t = Date.UTC(2026, 11, 14, 12);
+  const mk = (result, payout) => ({ result, payout, direction: 'BUY', asset: 'X', tf: 'M1', closeTime: t, score: 85, status: 'CLOSED' });
+  const s = computeStats([mk('WIN', 90), mk('WIN', 90), mk('LOSS', 90), mk('DRAW', 90), mk('WIN', null)]);
+  assert.equal(s.net, 0.8, '+0.9 +0.9 −1 +0 = 0.8 (ismeretlen kifizetés nem számít)');
+  assert.equal(s.avgPayout, 90);
+  assert.equal(s.breakEven, 52.6);
+  assert.equal(computeStats([mk('WIN', null)]).breakEven, null);
+});
+
 test('Jelzéskönyv: lezárt jelzés nem módosítható, duplikátum elutasítva, tárolás', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'spa-'));
   const file = path.join(dir, 'signals.json');

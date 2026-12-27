@@ -81,12 +81,30 @@ export class Monitor extends EventEmitter {
     this.book.flush();
   }
 
+  /** Az eszköz megadott kifizetése (%), vagy null, ha nincs megadva. */
+  payoutOf(assetId) {
+    const v = this.settings.payouts[assetId];
+    return Number.isFinite(v) ? v : null;
+  }
+
+  /** Csak a minimális kifizetést elérő eszközt figyeljük (a kifizetést a felhasználó adja meg). */
+  payoutOk(assetId) {
+    const p = this.payoutOf(assetId);
+    return p !== null && p >= this.settings.minPayout;
+  }
+
+  payoutMessage(assetId) {
+    const p = this.payoutOf(assetId);
+    if (p === null) return 'Nincs megadva kifizetés – kihagyva';
+    return `Kifizetés ${p}% a minimum (${this.settings.minPayout}%) alatt – kihagyva`;
+  }
+
   pairs() {
     const out = [];
     for (const id of this.settings.assets) {
       const asset = getAsset(id);
       if (!asset) continue;
-      for (const tf of this.settings.timeframes) out.push({ asset, tf });
+      for (const tf of this.settings.timeframes) out.push({ asset, tf, payoutOk: this.payoutOk(id) });
     }
     return out;
   }
@@ -94,7 +112,8 @@ export class Monitor extends EventEmitter {
   async tick(now = Date.now()) {
     this.lastTick = now;
     if (this.settings.running) {
-      for (const { asset, tf } of this.pairs()) {
+      for (const { asset, tf, payoutOk } of this.pairs()) {
+        if (!payoutOk) continue;
         const key = `${asset.id}:${tf}`;
         const expected = lastClosedStart(now, tf);
         const closeAt = expected + tfMs(tf);
@@ -244,6 +263,7 @@ export class Monitor extends EventEmitter {
     const d = a.decision;
     const id = `${asset.id}-${tf}-${a.candleTime}`;
     if (this.book.has(id)) return null;
+    if (!this.payoutOk(asset.id)) return null;
     if (!this.cooldown.allowed(key, a.closeTime)) return null;
     if (this.book.open().some((s) => s.asset === asset.id && s.tf === tf)) return null;
     const hourAgo = Date.now() - 3_600_000;
@@ -276,6 +296,7 @@ export class Monitor extends EventEmitter {
       createdAt: Date.now(),
       expiryCandles: d.expiryCandles,
       expiryMs: d.expiryMs,
+      payout: this.payoutOf(asset.id),
       expiresAt: a.closeTime + d.expiryMs,
       reasons: d.reasons,
       confirmations: d.confirmations,
@@ -365,7 +386,7 @@ export class Monitor extends EventEmitter {
   }
 
   // ---------- Backtest ----------
-  async backtest({ asset: assetId, tf, bars = 2000, minScore = 80, cooldownCandles }) {
+  async backtest({ asset: assetId, tf, bars = 2000, minScore = 80, cooldownCandles, payout }) {
     const asset = getAsset(assetId);
     if (!asset) throw httpError(404, 'Ismeretlen eszköz');
     if (!ENTRY_TIMEFRAMES.includes(tf)) throw httpError(400, 'Nem támogatott idősík');
@@ -389,8 +410,9 @@ export class Monitor extends EventEmitter {
         const cnt = Math.min(5000, Math.ceil((base.length * tfMs(tf)) / tfMs(h)) + 220);
         htf.push({ tf: h, candles: keepClosed(await prov.fetchHistory(asset, h, cnt, now), h) });
       }
+      const pay = Number.isFinite(Number(payout)) && Number(payout) > 0 ? Math.min(100, Number(payout)) : this.payoutOf(asset.id);
       const result = await runBacktestOnCandles({
-        asset, tf, candles: base, htf, minScore, cooldownCandles: cd,
+        asset, tf, candles: base, htf, minScore, cooldownCandles: cd, payout: pay,
         onProgress: (p) => { this.backtestRunning.progress = p; this.emit('backtest-progress', this.backtestRunning); },
       });
       const run = { id: `bt-${Date.now()}`, createdAt: Date.now(), assetName: asset.name, source: prov.name, engine: ENGINE_VERSION, ...result, trades: result.trades.slice(-1500) };
@@ -412,13 +434,14 @@ export class Monitor extends EventEmitter {
   status() {
     const providers = Object.fromEntries(Object.entries(this.providers.all).map(([k, p]) => [k, { name: p.name, configured: p.configured(), ...p.status }]));
     const markets = Object.fromEntries(Object.entries(this.providers.byMarket).map(([m, p]) => [m, { provider: p.id, name: p.name, configured: p.configured(), ok: p.status.ok, message: p.status.message, at: p.status.at }]));
-    const pairs = this.pairs().map(({ asset, tf }) => {
+    const pairs = this.pairs().map(({ asset, tf, payoutOk }) => {
       const key = `${asset.id}:${tf}`;
       const st = this.assetStatus.get(key);
       const e = this.store.get(asset.market, asset.id, tf);
       return {
-        asset: asset.id, name: asset.name, market: asset.market, tf,
-        ok: st?.ok ?? null, message: st?.message ?? (this.settings.running ? 'Várakozás az első gyertyazárásra' : 'Figyelés leállítva'),
+        asset: asset.id, name: asset.name, market: asset.market, tf, payout: this.payoutOf(asset.id), payoutOk,
+        ok: payoutOk ? st?.ok ?? null : null,
+        message: !payoutOk ? this.payoutMessage(asset.id) : st?.message ?? (this.settings.running ? 'Várakozás az első gyertyazárásra' : 'Figyelés leállítva'),
         bars: e.closed.length, lastCandle: e.closed.at(-1)?.t ?? null, price: e.forming?.c ?? e.closed.at(-1)?.c ?? null,
       };
     });
@@ -473,7 +496,23 @@ export function sanitizeSettings(s) {
     minScore: num(s.minScore, MIN_SIGNAL_SCORE, 100, 80),
     cooldownCandles: num(s.cooldownCandles, 0, 20, 2),
     maxSignalsPerHour: num(s.maxSignalsPerHour, 1, 60, 10),
+    // Minimális kifizetés: legalább 85%
+    minPayout: num(s.minPayout, MIN_PAYOUT, 100, MIN_PAYOUT),
+    // Eszközönkénti kifizetés (%), a felhasználó adja meg a Pocket Option felületéről
+    payouts: sanitizePayouts(s.payouts),
   };
+}
+
+export const MIN_PAYOUT = 85;
+
+function sanitizePayouts(p) {
+  const out = {};
+  if (!p || typeof p !== 'object') return out;
+  for (const [id, v] of Object.entries(p)) {
+    const n = Number(v);
+    if (getAsset(id) && v !== null && v !== '' && Number.isFinite(n) && n >= 1 && n <= 100) out[id] = Math.round(n);
+  }
+  return out;
 }
 
 export const ALL_ASSETS = ASSETS;

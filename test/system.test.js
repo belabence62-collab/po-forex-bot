@@ -59,7 +59,7 @@ test('Monitor: gyertyazárás → jelzés → lejárat → automatikus kiérték
   const dir = tmp();
   const prov = fakeProvider({ M1: m1, M5: m5, M15: m15 });
   const monitor = new Monitor({ providers: { byMarket: { crypto: prov }, all: { fake: prov }, custom: { save() {} }, for: () => prov }, dataDir: dir });
-  monitor.updateSettings({ assets: ['BTCUSD'], timeframes: ['M1'], minScore: 80, running: true });
+  monitor.updateSettings({ assets: ['BTCUSD'], timeframes: ['M1'], minScore: 80, running: true, minPayout: 85, payouts: { BTCUSD: 90 } });
   const events = [];
   monitor.on('signal', (s) => events.push(['signal', s]));
   monitor.on('signal-closed', (s) => events.push(['closed', s]));
@@ -74,6 +74,7 @@ test('Monitor: gyertyazárás → jelzés → lejárat → automatikus kiérték
   assert.equal(sig.signalTime, m1[i].t + M);
   assert.equal(sig.expiresAt, sig.signalTime + a.decision.expiryMs);
   assert.ok(sig.reasons.length && sig.confirmations.length);
+  assert.equal(sig.payout, 90);
   const snapshot = JSON.stringify({ ...sig, status: undefined });
 
   // Ugyanarra a gyertyára nincs második jelzés
@@ -100,6 +101,27 @@ test('Monitor: gyertyazárás → jelzés → lejárat → automatikus kiérték
   assert.deepEqual(events.map((e) => e[0]), ['signal', 'closed']);
   monitor.book.flush();
   fs.rmSync(dir, { recursive: true });
+});
+
+test('Monitor: a minimális kifizetés alatti vagy ismeretlen kifizetésű párra nincs jelzés', async (t) => {
+  const start = Date.UTC(2026, 11, 14, 0, 0);
+  const m1 = syntheticCandles({ n: 1600, start, seed: 5, price: 40000 });
+  const m5 = aggregate(m1, M, 5 * M);
+  const m15 = aggregate(m1, M, 15 * M);
+  const { i } = findSignalIndex(m1, m5, m15, 'crypto', 80);
+  t.mock.method(Date, 'now', () => m1[i].t + M + 3000);
+  const prov = fakeProvider({ M1: m1, M5: m5, M15: m15 });
+  for (const payouts of [{}, { BTCUSD: 84 }, { BTCUSD: 88 }]) {
+    const dir = tmp();
+    const monitor = new Monitor({ providers: { byMarket: { crypto: prov }, all: { fake: prov }, custom: { save() {} }, for: () => prov }, dataDir: dir });
+    monitor.updateSettings({ assets: ['BTCUSD'], timeframes: ['M1'], minScore: 80, running: true, minPayout: 90, payouts });
+    await monitor.processClose(getAsset('BTCUSD'), 'M1', m1[i].t);
+    assert.equal(monitor.book.signals.length, 0, JSON.stringify(payouts));
+    const st = monitor.status().pairs[0];
+    assert.equal(st.payoutOk, false);
+    assert.match(st.message, /kihagyva/);
+    fs.rmSync(dir, { recursive: true });
+  }
 });
 
 test('Monitor: elavult adatnál (pl. piac zárva) nincs jelzés', async (t) => {
@@ -149,6 +171,11 @@ test('Beállítások validálása', () => {
   assert.equal(s.cooldownCandles, 0);
   assert.equal(s.maxSignalsPerHour, 60);
   assert.equal(s.running, true);
+  assert.equal(s.minPayout, 85, 'alapértelmezés 85%');
+  assert.equal(sanitizeSettings({ minPayout: 60 }).minPayout, 85, 'a legkisebb érték 85%');
+  assert.equal(sanitizeSettings({ minPayout: 92 }).minPayout, 92);
+  assert.equal(sanitizeSettings({ minPayout: 150 }).minPayout, 100);
+  assert.deepEqual(sanitizeSettings({ payouts: { EURUSD: '92', BTCUSD: 0, NINCS: 90, GBPUSD: 'x', USDJPY: 101, AUDUSD: null } }).payouts, { EURUSD: 92 });
 });
 
 test('HTTP: hozzáférés-védelem, OTC kulcs, biztonsági fejlécek, útvonal-bejárás tiltása', async () => {

@@ -13,7 +13,7 @@ import { outcome, Cooldown } from './signals.js';
 import { computeStats } from './stats.js';
 import { profileFor } from './engine/profiles.js';
 
-export async function runBacktestOnCandles({ asset, tf, candles, htf = [], minScore = 80, cooldownCandles = 2, onProgress } = {}) {
+export async function runBacktestOnCandles({ asset, tf, candles, htf = [], minScore = 80, cooldownCandles = 2, payout = null, onProgress } = {}) {
   const d = tfMs(tf);
   const series = computeSeries(candles);
   const htfSeries = htf.map((h) => ({ tf: h.tf, candles: h.candles, series: computeSeries(h.candles) }));
@@ -61,6 +61,7 @@ export async function runBacktestOnCandles({ asset, tf, candles, htf = [], minSc
             entryPrice: entry,
             exitPrice: exitCandle.c,
             expiryCandles: k,
+            payout,
             result: outcome(a.decision.direction, entry, exitCandle.c),
             status: 'CLOSED',
           });
@@ -82,6 +83,7 @@ export async function runBacktestOnCandles({ asset, tf, candles, htf = [], minSc
     tf,
     minScore,
     cooldownCandles,
+    payout,
     bars: n,
     analyzedBars: analyzed,
     from: candles[start]?.t ?? null,

@@ -276,3 +276,59 @@ main { padding: 18px 20px 30px; max-width: 1680px; margin: 0 auto; }
   .big-price { font-size: 18px; }
   .card { padding: 12px; }
 }
+
+/* ---------- Kifizetés jelvény ---------- */
+.price-line { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+.pay-badge { font-family: var(--mono); font-weight: 800; font-size: 13px; padding: 3px 8px; border-radius: 7px; border: 1px solid var(--line); }
+.pay-badge.ok { color: var(--buy); background: rgba(25,212,138,.12); border-color: rgba(25,212,138,.35); }
+.pay-badge.low { color: var(--warn); background: rgba(245,185,66,.1); border-color: rgba(245,185,66,.35); }
+.btn-big { padding: 6px 12px; background: linear-gradient(135deg, rgba(124,92,255,.35), rgba(47,140,255,.3)); border-color: rgba(124,92,255,.5); }
+.btn-xs { padding: 4px 8px; font-size: 12px; border-radius: 8px; }
+.xsmall { font-size: 11px; margin: 8px 0 0; }
+
+/* ---------- Lehetséges párok ---------- */
+.pairs-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.seg.mini button { padding: 4px 8px; font-size: 11.5px; }
+.min-pay { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted); }
+.min-pay input { width: 62px; padding: 4px 6px; font-weight: 800; color: #fff; }
+.switch.small { font-size: 12px; color: var(--muted); }
+.bulk { display: inline-flex; gap: 4px; align-items: center; }
+.bulk input { width: 70px; padding: 4px 6px; font-size: 12px; }
+.pairs-list { display: flex; flex-direction: column; gap: 4px; max-height: 360px; overflow: auto; padding-right: 2px; }
+.pair-row { display: grid; grid-template-columns: 24px minmax(0, 1fr) 70px 58px; align-items: center; gap: 6px; padding: 5px 6px; border-radius: 9px; background: rgba(255,255,255,.025); border: 1px solid transparent; font-size: 12.5px; }
+.pair-row:hover { border-color: rgba(124,92,255,.35); }
+.pair-row.active { border-color: rgba(47,140,255,.7); background: rgba(47,140,255,.1); }
+.pair-row.low .pr-name b, .pair-row.unset .pr-name b { color: var(--muted); font-weight: 600; }
+.pair-row.has-sig { animation: glow 2.2s ease-in-out infinite; }
+.pr-name { cursor: pointer; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; display: flex; gap: 6px; align-items: center; }
+.mk { font-style: normal; font-size: 9.5px; font-weight: 700; padding: 1px 5px; border-radius: 5px; background: rgba(255,255,255,.06); color: var(--muted); }
+.mk-otc { color: #f5b942; } .mk-crypto { color: #22d3ee; }
+.pr-pay { display: flex; align-items: center; gap: 2px; color: var(--muted); font-size: 11px; }
+.pay-in { width: 48px; padding: 3px 5px !important; font-family: var(--mono); font-weight: 700; font-size: 12px !important; text-align: right; }
+.pair-row.ok .pay-in { color: var(--buy); border-color: rgba(25,212,138,.35); }
+.pair-row.low .pay-in { color: var(--warn); }
+.pr-score { text-align: right; font-family: var(--mono); }
+.pr-sig { font-size: 11px; }
+.star { background: none; border: 0; cursor: pointer; font-size: 16px; color: rgba(255,255,255,.18); padding: 0; line-height: 1; }
+.star.on { color: #f5b942; text-shadow: 0 0 8px rgba(245,185,66,.5); }
+
+/* ---------- Nagy nézet ---------- */
+body.no-scroll { overflow: hidden; }
+.grid-main.focus {
+  position: fixed; inset: 0; z-index: 45; margin: 0; padding: 12px;
+  background: linear-gradient(180deg, var(--bg1), var(--bg0));
+  grid-template-columns: minmax(0, 1fr) 380px; overflow: hidden;
+}
+.grid-main.focus .chart-card { display: flex; flex-direction: column; min-height: 0; }
+.grid-main.focus .chart-wrap { flex: 1; height: auto; min-height: 300px; }
+.grid-main.focus .side-col { overflow-y: auto; max-height: calc(100vh - 24px); flex-direction: column; flex-wrap: nowrap; }
+.grid-main.focus .side-col > * { flex: 0 0 auto; }
+.grid-main.focus .pairs-list { max-height: 52vh; }
+@media (max-width: 980px) {
+  .grid-main.focus { display: block; overflow-y: auto; padding: 8px; }
+  .grid-main.focus .side-col { margin-top: 12px; }
+  .grid-main.focus .chart-card { display: block; }
+  .grid-main.focus .chart-wrap { flex: none; height: 58vh; min-height: 260px; }
+  .grid-main.focus .side-col { max-height: none; overflow: visible; }
+  .grid-main.focus .pairs-list { max-height: none; }
+}
