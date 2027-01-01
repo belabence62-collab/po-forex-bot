@@ -1,4 +1,4 @@
-import type { RecipeRequest, RecipeResponse } from './types';
+import type { Plan, PlanRequest, RecipeRequest, RecipeResponse } from '@/lib/types';
 
 // Előre megírt minták a FALAT_DEMO=1 módhoz: nem AI készíti őket.
 const ing = (name: string, amount: string) => ({ name, amount, have: false });
@@ -33,4 +33,15 @@ export function demoRecipes(req: RecipeRequest): RecipeResponse {
     ingredients: r.ingredients.map((i) => ({ ...i, have: home.has(i.name) })),
   })).sort((a, b) => count(b) - count(a));
   return { recipes, demo: true };
+}
+
+export function demoPlan(req: PlanRequest, start: string): Plan {
+  const meals = Array.from({ length: 7 }, (_, day) =>
+    req.meals.map((meal, i) => ({ day, meal, recipe: { ...SAMPLES[(day + i) % SAMPLES.length], id: `minta-${day}-${i}` } })),
+  ).flat();
+  const names = new Set(SAMPLES.flatMap((r) => r.ingredients.map((i) => i.name)).filter((n) => !BASICS.includes(n)));
+  return {
+    id: `minta-${Date.now()}`, start, demo: true, note: 'Próbaüzem: három mintarecept ismétlődik, nem az AI tervezte.', meals,
+    shopping: [...names].map((name) => ({ name, amount: '', packs: 1, offer: null })),
+  };
 }

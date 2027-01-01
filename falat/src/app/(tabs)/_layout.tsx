@@ -20,10 +20,11 @@ export default function TabLayout() {
       headerShown: false, tabBarActiveTintColor: c.green, tabBarInactiveTintColor: c.soft,
       tabBarStyle: { height: 62 + bottom, paddingTop: 4, backgroundColor: c.card, borderTopColor: c.line }, tabBarLabelStyle: { fontSize: 12, fontWeight: '600' },
     }}>
-      <Tabs.Screen name="index" options={{ title: 'Kamra', tabBarIcon: icon('basket') }} />
-      <Tabs.Screen name="mentett" options={{ title: 'Receptek', tabBarIcon: icon('bookmark') }} />
-      <Tabs.Screen name="naplo" options={{ title: 'Napló', tabBarIcon: icon('restaurant') }} />
+      <Tabs.Screen name="index" options={{ title: 'Hét', tabBarIcon: icon('calendar') }} />
+      <Tabs.Screen name="akciok" options={{ title: 'Akciók', tabBarIcon: icon('pricetag') }} />
+      <Tabs.Screen name="kamra" options={{ title: 'Kamra', tabBarIcon: icon('basket') }} />
       <Tabs.Screen name="lista" options={{ title: 'Lista', tabBarIcon: icon('checkbox'), tabBarBadge: open || undefined }} />
+      <Tabs.Screen name="en" options={{ title: 'Én', tabBarIcon: icon('person') }} />
     </Tabs>
   );
 }

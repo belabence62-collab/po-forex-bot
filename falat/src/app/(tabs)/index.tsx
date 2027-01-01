@@ -1,141 +1,188 @@
-import { useState } from 'react';
+import { router } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 
-import { AddField, Button, Chip, Field, RecipeCard, Screen, Section, Stepper, T, Wrap } from '@/components/ui';
-import { foodEmoji, QUICK_ADD } from '@/lib/food';
-import { newId, parseItems, useStore } from '@/lib/store';
+import { StorePicker } from '@/components/stores';
+import { Button, Chip, ErrorText, Field, Screen, Section, Stepper, T, Wrap } from '@/components/ui';
+import { messageOf } from '@/lib/api';
+import { ft, itemPrice, itemQuantity, itemSaving, planDay } from '@/lib/format';
+import { useStore } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
-import { CHEFS, DIETS, TIMES, type RecipeRequest, type RecipeResponse } from '@/lib/types';
+import { DIETS, MEALS, TIMES, type Plan, type PlanRequest, type PlanStatus } from '@/lib/types';
 
-const PER_SHELF = 4;
-
-function Shelves({ items, onRemove }: { items: string[]; onRemove: (i: string) => void }) {
-  const c = useTheme();
-  const rows = Array.from({ length: Math.max(1, Math.ceil(items.length / PER_SHELF)) }, (_, i) => items.slice(i * PER_SHELF, (i + 1) * PER_SHELF));
-  return (
-    <View style={{ backgroundColor: c.card, borderRadius: 24, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 16 }}>
-      {rows.map((row, i) => (
-        <View key={i} style={{ flexDirection: 'row', minHeight: 88, borderBottomWidth: 4, borderBottomColor: c.shelf, alignItems: 'flex-end' }}>
-          {row.map((item) => (
-            <Pressable key={item} accessibilityRole="button" accessibilityLabel={`${item} levétele a polcról`} onPress={() => onRemove(item)}
-              style={({ pressed }) => ({ width: '25%', alignItems: 'center', paddingTop: 12, paddingBottom: 4, paddingHorizontal: 2, opacity: pressed ? 0.4 : 1 })}>
-              <Text style={{ fontSize: 32, lineHeight: 40 }}>{foodEmoji(item)}</Text>
-              <T v="small" numberOfLines={1} style={{ fontSize: 13 }}>{item}</T>
-            </Pressable>
-          ))}
-          {!items.length && <T soft style={{ flex: 1, textAlign: 'center', paddingBottom: 20 }}>Üres a polc. Mi van otthon?</T>}
-        </View>
-      ))}
-    </View>
-  );
-}
-
-class AccessError extends Error {}
-
-async function fetchRecipes(body: RecipeRequest, accessCode: string): Promise<RecipeResponse> {
-  const abort = new AbortController();
-  const timer = setTimeout(() => abort.abort(), 120_000);
-  try {
-    const res = await fetch('/api/receptek', {
-      method: 'POST', headers: { 'Content-Type': 'application/json', ...(accessCode && { 'X-Falat-Code': encodeURIComponent(accessCode) }) },
-      body: JSON.stringify(body), signal: abort.signal,
-    });
-    const data = await res.json().catch(() => null);
-    if (data?.code === 'access') throw new AccessError(data.error);
-    if (!res.ok || !data?.recipes) throw new Error(data?.error ?? 'A szerver váratlan választ adott. Próbáld újra.');
-    return data;
-  } catch (e) {
-    if (abort.signal.aborted) throw new Error('Túl sokáig tartott a válasz. Próbáld újra.');
-    if (e instanceof TypeError) throw new Error('Nem érem el a szervert. Ellenőrizd az internetkapcsolatot.');
-    throw e;
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-export default function Pantry() {
-  const c = useTheme();
+function Setup({ onStart, busy }: { onStart: () => void; busy: boolean }) {
   const s = useStore();
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [askCode, setAskCode] = useState(false);
-  const chef = CHEFS.find((x) => x.id === s.chef)!;
-  const quick = QUICK_ADD.filter((q) => !s.pantry.some((p) => p.toLowerCase() === q)).slice(0, 8);
-
-  const cook = async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const { pantry, diet, avoid, minutes, servings } = s;
-      const data = await fetchRecipes({ pantry, chef: s.chef, diet, avoid, minutes, servings, skip: s.results.map((r) => r.title.slice(0, 120)) }, s.accessCode.trim());
-      setAskCode(false);
-      s.set({ results: data.recipes.map((r) => ({ ...r, id: newId() })), resultsDemo: data.demo });
-    } catch (e) {
-      if (e instanceof AccessError) setAskCode(true);
-      setError(e instanceof Error ? e.message : 'Valami elromlott. Próbáld újra.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
+  const chosen = s.chains.length + s.ownStores.length > 0;
   return (
-    <Screen title="Mi van otthon?">
-      <View style={{ gap: 12 }}>
-        <Shelves items={s.pantry} onRemove={s.removePantry} />
-        {s.pantry.length > 0 && <T v="small" soft>Koppints arra, ami elfogyott.</T>}
-        <AddField placeholder="Pl. tojás, sajt, paprika" onAdd={(t) => s.addPantry(parseItems(t))} />
-        {quick.length > 0 && <Wrap>{quick.map((q) => <Chip key={q} label={`+ ${q}`} onPress={() => s.addPantry([q])} />)}</Wrap>}
-      </View>
-
-      <Section title="Ki főzzön?">
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 10 }}>
-          {CHEFS.map((x) => {
-            const on = x.id === s.chef;
-            return (
-              <Pressable key={x.id} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => s.set({ chef: x.id })}
-                style={{ width: 128, padding: 14, borderRadius: 20, backgroundColor: on ? c.tint : c.card, borderWidth: 2, borderColor: on ? c.green : c.card }}>
-                <Text style={{ fontSize: 30, lineHeight: 38 }}>{x.emoji}</Text>
-                <T v="strong">{x.name}</T>
-                <T v="small" soft>{x.blurb}</T>
-              </Pressable>
-            );
+    <>
+      <Section title="Hol vásárolsz?"><StorePicker /></Section>
+      <Section title="Mit tervezzek?">
+        <Wrap>
+          {MEALS.map((m) => {
+            const on = s.meals.includes(m);
+            return <Chip key={m} label={m[0].toUpperCase() + m.slice(1)} on={on}
+              onPress={() => { if (!on || s.meals.length > 1) s.set({ meals: MEALS.filter((x) => (x === m ? !on : s.meals.includes(x))) }); }} />;
           })}
-        </ScrollView>
-      </Section>
-
-      <Section title="Mennyi időd van?">
+        </Wrap>
+        <Stepper label="Hány főre?" value={s.servings} step={1} min={1} max={12} onChange={(servings) => s.set({ servings })} />
+        <T v="small" soft>Egy étel legfeljebb ennyi idő legyen:</T>
         <Wrap>{TIMES.map((m) => <Chip key={m} label={`${m} perc`} on={s.minutes === m} onPress={() => s.set({ minutes: m })} />)}</Wrap>
-        <Stepper label="Adagok" value={s.servings} step={1} min={1} max={12} onChange={(servings) => s.set({ servings })} />
       </Section>
-
       <Section title="Étrend">
         <Wrap>{DIETS.map((d) => <Chip key={d} label={d} on={s.diet === d} onPress={() => s.set({ diet: d })} />)}</Wrap>
         <Field value={s.avoid} onChangeText={(avoid) => s.set({ avoid })} maxLength={200} placeholder="Allergia, vagy amit nem szeretsz" accessibilityLabel="Allergia, vagy amit nem szeretsz" />
       </Section>
-
       <View style={{ gap: 12 }}>
-        {askCode && (
-          <Field value={s.accessCode} onChangeText={(accessCode) => s.set({ accessCode })} onSubmitEditing={cook} maxLength={64}
-            autoCapitalize="none" autoCorrect={false} placeholder="Belépőkód" accessibilityLabel="Belépőkód" />
-        )}
-        <Button icon="flame" disabled={loading || !s.pantry.length} onPress={cook}
-          label={loading ? `${chef.name} gondolkodik…` : s.results.length ? 'Kérek három másikat' : 'Mit főzzek ebből?'} />
-        {loading && (
-          <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center', justifyContent: 'center' }}>
-            <ActivityIndicator color={c.green} />
-            <T v="small" soft>Ez fél percig is eltarthat.</T>
-          </View>
-        )}
-        {!s.pantry.length && <T v="small" soft style={{ textAlign: 'center' }}>Előbb tegyél legalább egy alapanyagot a polcra.</T>}
-        {!!error && <T color={c.red} accessibilityLiveRegion="polite" style={{ textAlign: 'center' }}>{error}</T>}
+        {s.pinned.length > 0 && <T v="small" soft style={{ textAlign: 'center' }}>{s.pinned.length} kiválasztott akciót biztosan belefőzök.</T>}
+        <Button icon="calendar" label="Állítsd össze a hetemet" disabled={busy || !chosen} onPress={onStart} />
+        {!chosen && <T v="small" soft style={{ textAlign: 'center' }}>Előbb válassz legalább egy boltot.</T>}
+      </View>
+    </>
+  );
+}
+
+function PlanView({ plan }: { plan: Plan }) {
+  const c = useTheme();
+  const s = useStore();
+  const [day, setDay] = useState(0);
+  const [listed, setListed] = useState(false);
+  const total = plan.shopping.reduce((n, i) => n + itemPrice(i), 0);
+  const saving = plan.shopping.reduce((n, i) => n + itemSaving(i), 0);
+  const unknown = plan.shopping.filter((i) => !i.offer).length;
+  const stores = [...new Set(plan.shopping.map((i) => i.offer?.store ?? 'Bárhol'))].sort((a, b) => Number(a === 'Bárhol') - Number(b === 'Bárhol'));
+  const today = planDay(plan.start, day);
+
+  return (
+    <>
+      <View style={{ backgroundColor: c.green, borderRadius: 24, padding: 20, gap: 4 }}>
+        <T v="small" color={c.onGreen}>{planDay(plan.start, 0).date} – {planDay(plan.start, 6).date}</T>
+        {total > 0 && <Text style={{ fontSize: 40, lineHeight: 46, fontWeight: '800', letterSpacing: -1.2, color: c.onGreen }}>{ft(total)}</Text>}
+        {saving > 0 && <T v="strong" color={c.onGreen}>{ft(saving)} megtakarítás az akciókkal</T>}
+        {total > 0 && unknown > 0 && <T v="small" color={c.onGreen}>{unknown} tétel ára nincs benne, mert nem ismerem.</T>}
+        <T v="small" color={c.onGreen} style={{ marginTop: 8 }}>{plan.note}</T>
       </View>
 
-      {s.results.length > 0 && (
-        <Section title="Ezt főzheted">
-          {s.resultsDemo && <T v="small" soft>Próbaüzem: ezek előre megírt minták, nem az AI receptjei, és az étrendedet sem veszik figyelembe.</T>}
-          {s.results.map((r) => <RecipeCard key={r.id} recipe={r} />)}
-        </Section>
+      <View style={{ gap: 12 }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 8 }}>
+          {Array.from({ length: 7 }, (_, d) => <Chip key={d} label={planDay(plan.start, d).name} on={d === day} onPress={() => setDay(d)} />)}
+        </ScrollView>
+        <T v="heading">{today.name[0].toUpperCase() + today.name.slice(1)}, {today.date}</T>
+        {plan.meals.filter((m) => m.day === day).map(({ meal, recipe }) => (
+          <Pressable key={recipe.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/recept/[id]', params: { id: recipe.id } })}
+            style={({ pressed }) => ({ flexDirection: 'row', gap: 16, alignItems: 'center', padding: 16, borderRadius: 20, backgroundColor: c.card, opacity: pressed ? 0.75 : 1 })}>
+            <Text style={{ fontSize: 36, lineHeight: 46 }}>{recipe.emoji}</Text>
+            <View style={{ flex: 1 }}>
+              <T v="small" color={c.green} style={{ fontWeight: '600' }}>{meal[0].toUpperCase() + meal.slice(1)}</T>
+              <T v="strong">{recipe.title}</T>
+              <T v="small" soft>{recipe.minutes} perc, {recipe.kcal} kcal/adag</T>
+            </View>
+          </Pressable>
+        ))}
+      </View>
+
+      <Section title="Bevásárlás a hétre">
+        {stores.map((store) => {
+          const items = plan.shopping.filter((i) => (i.offer?.store ?? 'Bárhol') === store);
+          const sum = items.reduce((n, i) => n + itemPrice(i), 0);
+          return (
+            <View key={store} style={{ backgroundColor: c.card, borderRadius: 20, padding: 16, gap: 12 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                <T v="heading">{store}</T>
+                {sum > 0 && <T v="heading">{ft(sum)}</T>}
+              </View>
+              {items.map((i, n) => (
+                <View key={n} style={{ flexDirection: 'row', gap: 12 }}>
+                  <View style={{ flex: 1 }}>
+                    <T>{i.offer?.name ?? i.name}</T>
+                    <T v="small" soft>{[itemQuantity(i), i.offer?.until && `eddig: ${planDay(i.offer.until, 0).date}`].filter(Boolean).join(', ')}</T>
+                  </View>
+                  {i.offer && (
+                    <View style={{ alignItems: 'flex-end' }}>
+                      <T v="strong">{ft(itemPrice(i))}</T>
+                      {itemSaving(i) > 0 && <T v="small" color={c.red}>-{ft(itemSaving(i))}</T>}
+                    </View>
+                  )}
+                </View>
+              ))}
+            </View>
+          );
+        })}
+        <Button icon={listed ? 'checkmark' : 'cart'} disabled={listed} label={listed ? 'A listán van' : 'Mind a bevásárlólistára'}
+          onPress={() => {
+            s.addShopping(plan.shopping.map((i) => ({ name: i.name, amount: [itemQuantity(i), i.offer?.store].filter(Boolean).join(', ') })));
+            setListed(true);
+          }} />
+        <T v="small" soft>Az árak tájékoztató jellegűek, üzletenként eltérhetnek. Allergia esetén mindig nézd meg a termékek címkéjét.</T>
+      </Section>
+    </>
+  );
+}
+
+export default function Week() {
+  const c = useTheme();
+  const s = useStore();
+  const { api, set } = s;
+  const [running, setRunning] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [error, setError] = useState('');
+  const currentId = s.plan?.id;
+
+  const check = useCallback(async () => {
+    const r = await api<PlanStatus>('heti');
+    if (r.status === 'done' && r.plan && r.plan.id !== currentId) {
+      set({ plan: r.plan, pinned: [] });
+      setEditing(false);
+    }
+    setRunning(r.status === 'running');
+    return r;
+  }, [api, set, currentId]);
+
+  // Megnyitáskor: ha közben elkészült vagy még fut egy terv, azt is észreveszi.
+  useEffect(() => {
+    check().catch(() => {});
+  }, [check]);
+
+  useEffect(() => {
+    if (!running) return;
+    const timer = setInterval(() => {
+      check().then((r) => { if (r.status === 'error') setError(r.error ?? ''); }).catch(() => {});
+    }, 3000);
+    return () => clearInterval(timer);
+  }, [running, check]);
+
+  const start = async () => {
+    setError('');
+    setRunning(true);
+    try {
+      const { chains, ownStores, card, meals, servings, minutes, diet, avoid, pantry, pinned } = s;
+      const body: PlanRequest = { chains, ownStores, card, meals, servings, minutes, diet, avoid, pantry, pinned };
+      await api('heti', { body });
+    } catch (e) {
+      setRunning(false);
+      setError(messageOf(e));
+    }
+  };
+
+  return (
+    <Screen title={s.plan && !editing ? 'A heted' : 'Mit együnk a héten?'}>
+      {running ? (
+        <View style={{ alignItems: 'center', gap: 16, paddingVertical: 64 }}>
+          <ActivityIndicator size="large" color={c.green} />
+          <T v="heading" style={{ textAlign: 'center' }}>Nézem az akciókat, és tervezem a hetet</T>
+          <T soft style={{ textAlign: 'center', maxWidth: 300 }}>Ez pár percig tart. Közben nyugodtan bezárhatod az appot, itt fog várni.</T>
+        </View>
+      ) : s.plan && !editing ? (
+        <>
+          <PlanView key={s.plan.id} plan={s.plan} />
+          <Button quiet icon="refresh" label="Új hetet tervezek" onPress={() => setEditing(true)} />
+        </>
+      ) : (
+        <>
+          <Setup onStart={start} busy={running} />
+          {s.plan && <Button quiet label="Vissza a mostani hetemhez" onPress={() => setEditing(false)} />}
+        </>
       )}
+      <ErrorText>{running ? '' : error}</ErrorText>
     </Screen>
   );
 }

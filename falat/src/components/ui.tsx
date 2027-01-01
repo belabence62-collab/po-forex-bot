@@ -22,13 +22,14 @@ export function T({ v = 'body', soft, color, style, ...p }: TextProps & { v?: ke
   return <Text {...p} style={[TYPE[v], { color: color ?? (soft ? c.soft : c.ink) }, style]} />;
 }
 
-export function Screen({ title, children }: { title: string; children: ReactNode }) {
+/** `stacked`: fejléccel nyíló képernyő, ahol a felső távolságot már a fejléc adja. */
+export function Screen({ title, stacked, children }: { title: string; stacked?: boolean; children: ReactNode }) {
   const c = useTheme();
   const { top } = useSafeAreaInsets();
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: c.bg }}
-      contentContainerStyle={{ paddingTop: top + 20, paddingHorizontal: 20, paddingBottom: 40, gap: 24, width: '100%', maxWidth: 640, alignSelf: 'center' }}
+      contentContainerStyle={{ paddingTop: stacked ? 8 : top + 20, paddingHorizontal: 20, paddingBottom: 40, gap: 24, width: '100%', maxWidth: 640, alignSelf: 'center' }}
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets>
       <T v="title" accessibilityRole="header">{title}</T>
@@ -86,6 +87,25 @@ export function Chip({ label, on, onPress, hint }: { label: string; on?: boolean
       <T v="small" color={on ? c.onGreen : c.ink} style={{ fontWeight: '600' }}>{label}</T>
     </Pressable>
   );
+}
+
+export function Toggle({ label, hint, on, onPress }: { label: string; hint?: string; on: boolean; onPress: () => void }) {
+  const c = useTheme();
+  return (
+    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: on }} aria-checked={on} onPress={onPress}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 }}>
+      <Ionicons name={on ? 'checkbox' : 'square-outline'} size={26} color={on ? c.green : c.soft} />
+      <View style={{ flex: 1 }}>
+        <T>{label}</T>
+        {hint && <T v="small" soft>{hint}</T>}
+      </View>
+    </Pressable>
+  );
+}
+
+export function ErrorText({ children }: { children: string }) {
+  const c = useTheme();
+  return children ? <T color={c.red} accessibilityLiveRegion="polite" style={{ textAlign: 'center' }}>{children}</T> : null;
 }
 
 export const Wrap = ({ children }: { children: ReactNode }) => <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{children}</View>;

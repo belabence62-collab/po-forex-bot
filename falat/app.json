@@ -29,7 +29,16 @@
     },
     "plugins": [
       "expo-router",
-      "expo-font"
+      "expo-font",
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "A Falat a kiválasztott képről olvassa le az akciós árakat.",
+          "cameraPermission": "A Falat a lefotózott újságról olvassa le az akciós árakat.",
+          "microphonePermission": false
+        }
+      ]
     ],
     "scheme": "falat",
     "experiments": {

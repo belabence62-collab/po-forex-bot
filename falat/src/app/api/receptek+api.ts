@@ -1,11 +1,9 @@
-import Anthropic from '@anthropic-ai/sdk';
-import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
-
-import { demoRecipes } from '@/lib/demo';
-import { admit } from '@/lib/limits';
 import { CHEFS, RecipeListSchema, RequestSchema, type RecipeRequest, type RecipeResponse } from '@/lib/types';
-
-// Ez a fájl csak a szerveren fut, így az API-kulcs nem kerül be a telefonos alkalmazásba.
+import { ask } from '@/server/ai';
+import { requireUser } from '@/server/auth';
+import { demoRecipes } from '@/server/demo';
+import { body, handler, UserError } from '@/server/http';
+import { spend } from '@/server/limits';
 
 const SYSTEM = `Otthoni szakács vagy, aki abból főz, ami a konyhában van. Mindig magyarul válaszolsz, tegezve.
 
@@ -29,38 +27,12 @@ function prompt(r: RecipeRequest) {
   ].filter(Boolean).join('\n');
 }
 
-const fail = (status: number, error: string) => Response.json({ error }, { status });
-
-export async function POST(request: Request) {
-  const parsed = RequestSchema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return fail(400, 'Hibás kérés. Ellenőrizd az alapanyagokat, és próbáld újra.');
-  if (process.env.FALAT_DEMO === '1') return Response.json(demoRecipes(parsed.data));
-
-  const denied = admit(request);
-  if (denied) return Response.json({ error: denied.error, code: denied.code }, { status: denied.status });
-
-  try {
-    const client = new Anthropic({ timeout: 110_000, maxRetries: 1 });
-    const message = await client.beta.messages.parse({
-      model: 'claude-opus-5-6',
-      max_tokens: 16000,
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
-      system: SYSTEM,
-      messages: [{ role: 'user', content: prompt(parsed.data) }],
-      output_config: { effort: 'low', format: betaZodOutputFormat(RecipeListSchema) },
-    });
-    if (message.stop_reason === 'refusal') return fail(422, 'Ezekből az alapanyagokból nem tudok receptet adni. Módosítsd a listát.');
-    const recipes = message.parsed_output?.recipes;
-    if (message.stop_reason !== 'end_turn' || !recipes?.length) return fail(502, 'A séf most elakadt. Próbáld újra.');
-    const body: RecipeResponse = { recipes, demo: false };
-    return Response.json(body);
-  } catch (e) {
-    console.error('Receptkérés hiba:', e instanceof Error ? e.message : e);
-    if (e instanceof Anthropic.AuthenticationError || (e instanceof Error && e.message.includes('Could not resolve authentication')))
-      return fail(503, 'Hiányzik vagy hibás a Claude API-kulcs a szerveren. Állítsd be a .env fájlban, majd indítsd újra.');
-    if (e instanceof Anthropic.RateLimitError) return fail(429, 'Most túl sok a kérés. Várj egy percet, és próbáld újra.');
-    if (e instanceof Anthropic.APIConnectionError) return fail(504, 'Nem érem el az AI-szolgáltatást. Próbáld újra kicsit később.');
-    return fail(502, 'A séf most elakadt. Próbáld újra.');
-  }
-}
+export const POST = handler(async (request): Promise<RecipeResponse> => {
+  const user = requireUser(request);
+  const req = await body(request, RequestSchema);
+  if (process.env.FALAT_DEMO === '1') return demoRecipes(req);
+  spend(user, 'recept');
+  const { recipes } = await ask({ system: SYSTEM, content: prompt(req), schema: RecipeListSchema, effort: 'low', maxTokens: 16_000, timeoutMs: 110_000 });
+  if (!recipes.length) throw new UserError(502, 'A séf most elakadt. Próbáld újra.');
+  return { recipes, demo: false };
+});

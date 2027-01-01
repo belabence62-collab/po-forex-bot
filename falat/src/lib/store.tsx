@@ -1,7 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
-import type { CHEFS, DIETS, LogEntry, Recipe, ShoppingItem } from './types';
+import { ApiError, callApi } from './api';
+import { loadSession, saveSession, type Session } from './token';
+import type { ChainId, CHEFS, DIETS, LogEntry, Meal, Plan, Recipe, ShoppingItem } from './types';
 
 type State = {
   pantry: string[];
@@ -11,19 +13,28 @@ type State = {
   minutes: number;
   servings: number;
   goal: number;
-  accessCode: string;
   results: Recipe[];
   resultsDemo: boolean;
   saved: Recipe[];
   log: LogEntry[];
   shopping: ShoppingItem[];
+  chains: ChainId[];
+  /** Saját boltok (Coop, kisbolt): ezek árait fotózott újságból tudjuk. */
+  ownStores: string[];
+  card: boolean;
+  meals: Meal[];
+  /** Akciók, amelyeket mindenképp bele kell főzni a hétbe. */
+  pinned: string[];
+  plan: Plan | null;
 };
 
 const INITIAL: State = {
-  pantry: [], chef: 'nagyi', diet: 'Mindenevő', avoid: '', minutes: 30, servings: 2, goal: 2000, accessCode: '',
+  pantry: [], chef: 'nagyi', diet: 'Mindenevő', avoid: '', minutes: 45, servings: 2, goal: 2000,
   results: [], resultsDemo: false, saved: [], log: [], shopping: [],
+  chains: [], ownStores: [], card: false, meals: ['ebéd', 'vacsora'], pinned: [], plan: null,
 };
-const KEY = 'falat:v1';
+const KEY = 'falat:v2';
+type Saved = { state: State; rev: number; dirty: boolean };
 
 export const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
@@ -46,29 +57,95 @@ function mergePantry(pantry: string[], items: string[]) {
 }
 
 function useStoreValue() {
-  const [state, setState] = useState(INITIAL);
+  const [{ state, rev, dirty }, setAll] = useState<Saved>({ state: INITIAL, rev: 0, dirty: false });
+  const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState(false);
+  const token = session?.token ?? null;
+
+  const setState = useCallback((fn: (s: State) => State) => setAll((cur) => ({ ...cur, state: fn(cur.state), dirty: true })), []);
+  const set = useCallback((patch: Partial<State>) => setState((s) => ({ ...s, ...patch })), [setState]);
+
+  const clear = useCallback(() => {
+    setSession(null);
+    setAll({ state: INITIAL, rev: 0, dirty: false });
+    saveSession(null).catch((e) => console.warn('Kilépés mentése', e));
+  }, []);
+
+  /** Hívás a belépett felhasználó nevében. Lejárt belépésnél kiléptet. */
+  const api = useCallback(
+    async <T,>(path: string, init?: Parameters<typeof callApi>[2]) => {
+      try {
+        return await callApi<T>(path, token, init);
+      } catch (e) {
+        if (token && e instanceof ApiError && e.status === 401) clear();
+        throw e;
+      }
+    },
+    [token, clear],
+  );
 
   useEffect(() => {
-    AsyncStorage.getItem(KEY)
-      .then((raw) => raw && setState({ ...INITIAL, ...JSON.parse(raw) }))
+    Promise.all([AsyncStorage.getItem(KEY), loadSession()])
+      .then(([raw, s]) => {
+        if (!s) return;
+        const saved = raw ? (JSON.parse(raw) as Saved) : null;
+        if (saved) setAll({ ...saved, state: { ...INITIAL, ...saved.state } });
+        setSession(s);
+      })
       .catch((e) => console.warn('Nem sikerült betölteni a mentett adatokat', e))
       .finally(() => setReady(true));
   }, []);
 
   useEffect(() => {
-    if (ready) AsyncStorage.setItem(KEY, JSON.stringify(state)).catch((e) => console.warn('Nem sikerült menteni', e));
-  }, [state, ready]);
+    if (ready) AsyncStorage.setItem(KEY, JSON.stringify({ state, rev, dirty })).catch((e) => console.warn('Nem sikerült menteni', e));
+  }, [state, rev, dirty, ready]);
+
+  // Induláskor: ha a szerveren frissebb adat van, és itt nincs feltöltetlen változás, azt vesszük át.
+  useEffect(() => {
+    if (!token) return;
+    api<{ data: Partial<State> | null; rev: number }>('adat')
+      .then((r) => setAll((cur) => (r.data && !cur.dirty && r.rev > cur.rev ? { state: { ...INITIAL, ...r.data }, rev: r.rev, dirty: false } : cur)))
+      .catch((e) => console.warn('Szinkron', e.message));
+  }, [token, api]);
+
+  useEffect(() => {
+    if (!token || !dirty) return;
+    const timer = setTimeout(() => {
+      api<{ rev: number }>('adat', { method: 'PUT', body: { data: state } })
+        .then((r) => setAll((cur) => ({ ...cur, rev: r.rev, dirty: cur.state !== state })))
+        .catch((e) => console.warn('Szinkron', e.message));
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [token, dirty, state, api]);
 
   return useMemo(() => {
-    const set = (patch: Partial<State>) => setState((s) => ({ ...s, ...patch }));
     return {
       ...state,
       ready,
+      email: session?.email ?? null,
+      api,
       set,
+      signIn: async (s: Session) => {
+        // Előbb a szerveren lévő adatok, hogy egy új telefon ne írja felül őket üressel.
+        const r = await callApi<{ data: Partial<State> | null; rev: number }>('adat', s.token);
+        await saveSession(s);
+        setAll({ state: { ...INITIAL, ...r.data }, rev: r.rev, dirty: false });
+        setSession(s);
+      },
+      signOut: async () => {
+        if (dirty) await api('adat', { method: 'PUT', body: { data: state } });
+        await api('fiok', { body: { action: 'logout' } });
+        clear();
+      },
+      deleteAccount: async (password: string) => {
+        await api('fiok', { body: { action: 'delete', password } });
+        clear();
+      },
+      togglePin: (id: string) =>
+        setState((s) => ({ ...s, pinned: s.pinned.includes(id) ? s.pinned.filter((p) => p !== id) : [...s.pinned, id].slice(-30) })),
       addPantry: (items: string[]) => setState((s) => ({ ...s, pantry: mergePantry(s.pantry, items) })),
       removePantry: (item: string) => setState((s) => ({ ...s, pantry: s.pantry.filter((p) => p !== item) })),
-      findRecipe: (id: string) => [...state.results, ...state.saved].find((r) => r.id === id),
+      findRecipe: (id: string) => [...state.results, ...state.saved, ...(state.plan?.meals.map((m) => m.recipe) ?? [])].find((r) => r.id === id),
       isSaved: (id: string) => state.saved.some((r) => r.id === id),
       toggleSaved: (r: Recipe) =>
         setState((s) => ({ ...s, saved: s.saved.some((x) => x.id === r.id) ? s.saved.filter((x) => x.id !== r.id) : [r, ...s.saved] })),
@@ -97,7 +174,7 @@ function useStoreValue() {
           shopping: s.shopping.filter((i) => !i.done),
         })),
     };
-  }, [state, ready]);
+  }, [state, ready, session, api, clear, dirty, set, setState]);
 }
 
 const Ctx = createContext<ReturnType<typeof useStoreValue> | null>(null);

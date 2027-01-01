@@ -47,5 +47,47 @@ export const RecipeListSchema = z.object({ recipes: z.array(RecipeSchema) });
 export type Recipe = z.infer<typeof RecipeSchema> & { id: string };
 export type RecipeResponse = { recipes: z.infer<typeof RecipeSchema>[]; demo: boolean };
 
+/** Láncok, amelyeknek az ára automatikusan frissül. A `gvh` a lánc neve az Árfigyelőben. */
+export const CHAINS = [
+  { id: 'tesco', name: 'Tesco', gvh: 'Tesco' },
+  { id: 'spar', name: 'SPAR', gvh: 'Spar' },
+  { id: 'lidl', name: 'Lidl', gvh: 'Lidl' },
+  { id: 'aldi', name: 'ALDI', gvh: 'Aldi' },
+  { id: 'auchan', name: 'Auchan', gvh: 'Auchan' },
+] as const;
+export type ChainId = (typeof CHAINS)[number]['id'];
+
+export type Offer = {
+  id: string; store: string; name: string; category: string; pack: string; bulk: boolean;
+  price: number; old: number | null; unitPrice: number | null;
+  /** akcio: a bolt jelölte; kartya: hűségkártyás ár; csokkent: a saját árnaplónk szerint olcsóbb lett */
+  kind: 'akcio' | 'kartya' | 'csokkent' | 'normal';
+  until: string | null;
+  /** Az ár üzletenként eltérhet. */
+  varies: boolean;
+};
+
+export const MEALS = ['reggeli', 'ebéd', 'vacsora'] as const;
+export type Meal = (typeof MEALS)[number];
+
+export const PlanRequestSchema = z.object({
+  chains: z.array(z.enum(CHAINS.map((c) => c.id))).max(10),
+  ownStores: z.array(z.string().trim().min(1).max(40)).max(10),
+  card: z.boolean(),
+  meals: z.array(z.enum(MEALS)).min(1).max(3),
+  servings: z.number().int().min(1).max(12),
+  minutes: z.number().int().min(5).max(240),
+  diet: z.enum(DIETS),
+  avoid: z.string().trim().max(200),
+  pantry: z.array(z.string().trim().min(1).max(40)).max(60),
+  pinned: z.array(z.string().max(60)).max(30),
+});
+export type PlanRequest = z.infer<typeof PlanRequestSchema>;
+
+export type PlanMeal = { day: number; meal: Meal; recipe: Recipe };
+export type PlanItem = { name: string; amount: string; packs: number; offer: Offer | null };
+export type Plan = { id: string; start: string; note: string; meals: PlanMeal[]; shopping: PlanItem[]; demo: boolean };
+export type PlanStatus = { status: 'none' | 'running' | 'done' | 'error'; plan?: Plan; error?: string };
+
 export type LogEntry = { id: string; date: string; title: string; emoji: string; kcal: number; protein: number; carbs: number; fat: number };
 export type ShoppingItem = { id: string; name: string; amount: string; done: boolean };

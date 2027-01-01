@@ -18,7 +18,7 @@ export default function RecipeScreen() {
   // Megjegyezzük, hogy a könyvjelző kikapcsolása után se tűnjön el a nyitott recept.
   const [recipe] = useState(() => s.findRecipe(id));
 
-  if (!recipe) return <Empty emoji="🔎" text="Ez a recept már nincs meg."><Button label="Vissza a kamrához" onPress={() => router.replace('/')} /></Empty>;
+  if (!recipe) return <Empty emoji="🔎" text="Ez a recept már nincs meg."><Button label="Vissza a heti menühöz" onPress={() => router.replace('/')} /></Empty>;
 
   const missing = recipe.ingredients.filter((i) => !i.have);
   const saved = s.isSaved(recipe.id);

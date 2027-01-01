@@ -34,7 +34,7 @@ export default function Log() {
   };
 
   return (
-    <Screen title="Mit ettem?">
+    <Screen stacked title="Mit ettem?">
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <IconButton icon="chevron-back" label="Előző nap" onPress={() => setOffset(offset - 1)} />
         <T v="heading">{dayLabel(offset)}</T>
