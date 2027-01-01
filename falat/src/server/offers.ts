@@ -80,7 +80,7 @@ async function fromLidl(): Promise<Row[]> {
       if (!x.storeEndDate || x.storeEndDate * 1000 < Date.now() || (x.storeStartDate ?? 0) * 1000 > Date.now()) continue;
       const id = `lidl:p${x.itemId}`;
       rows.set(id, {
-        id, chain: 'lidl', name: x.fullTitle, category: 'lidl-akcio', pack: pack.replace(/^\//, '1 '), bulk: pack.startsWith('/'), price: Math.round(price),
+        id, chain: 'lidl', name: x.fullTitle, category: 'lidl-akcio', pack: pack.replace(/^\//, '1 '), bulk: pack === '/kg', price: Math.round(price),
         unitPrice: null, card: null, old: Math.round(x.price.oldPrice), varies: false,
         until: new Date(x.storeEndDate * 1000).toLocaleDateString('sv-SE', { timeZone: 'Europe/Budapest' }),
       });
