@@ -3,6 +3,9 @@ import { createRequestHandler } from 'expo-server/adapter/express';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
+// Saját gépen a beállítások a .env fájlban vannak, szerveren a környezetben.
+if (existsSync('.env')) process.loadEnvFile('.env');
+
 const dist = (p) => fileURLToPath(new URL(`./dist/${p}`, import.meta.url));
 if (!existsSync(dist('server'))) {
   console.error('Hiányzik a dist mappa. Futtasd előbb: npm run build');

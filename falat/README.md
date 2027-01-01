@@ -48,6 +48,10 @@ Az adatok egy SQLite-fájlban vannak (`data/falat.db`): a fiók e-mail-címe, a 
 
 Elfelejtett jelszóhoz még nincs visszaállítás, mert ahhoz levélküldő szolgáltatás kell.
 
+## Csak saját használatra
+
+Nem kell áruház, Expo- vagy fejlesztői fiók. Tedd ki a szervert a lenti módon, állíts be `FALAT_ACCESS_CODE` meghívókódot, hogy más ne regisztrálhasson, majd a telefon böngészőjében nyisd meg a címet, és válaszd a „Főképernyőhöz adás” lehetőséget.
+
 ## Éles szerver (Railway)
 
 1. A Railway-en hozz létre egy szolgáltatást ebből a repóból, **Root Directory**: `/falat`. A többit a `railway.json` beállítja.
