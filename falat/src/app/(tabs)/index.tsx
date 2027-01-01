@@ -30,12 +30,18 @@ function Shelves({ items, onRemove }: { items: string[]; onRemove: (i: string) =
   );
 }
 
-async function fetchRecipes(body: RecipeRequest): Promise<RecipeResponse> {
+class AccessError extends Error {}
+
+async function fetchRecipes(body: RecipeRequest, accessCode: string): Promise<RecipeResponse> {
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), 120_000);
   try {
-    const res = await fetch('/api/receptek', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: abort.signal });
+    const res = await fetch('/api/receptek', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', ...(accessCode && { 'X-Falat-Code': encodeURIComponent(accessCode) }) },
+      body: JSON.stringify(body), signal: abort.signal,
+    });
     const data = await res.json().catch(() => null);
+    if (data?.code === 'access') throw new AccessError(data.error);
     if (!res.ok || !data?.recipes) throw new Error(data?.error ?? 'A szerver váratlan választ adott. Próbáld újra.');
     return data;
   } catch (e) {
@@ -52,6 +58,7 @@ export default function Pantry() {
   const s = useStore();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [askCode, setAskCode] = useState(false);
   const chef = CHEFS.find((x) => x.id === s.chef)!;
   const quick = QUICK_ADD.filter((q) => !s.pantry.some((p) => p.toLowerCase() === q)).slice(0, 8);
 
@@ -60,9 +67,11 @@ export default function Pantry() {
     setError('');
     try {
       const { pantry, diet, avoid, minutes, servings } = s;
-      const data = await fetchRecipes({ pantry, chef: s.chef, diet, avoid, minutes, servings, skip: s.results.map((r) => r.title.slice(0, 120)) });
+      const data = await fetchRecipes({ pantry, chef: s.chef, diet, avoid, minutes, servings, skip: s.results.map((r) => r.title.slice(0, 120)) }, s.accessCode.trim());
+      setAskCode(false);
       s.set({ results: data.recipes.map((r) => ({ ...r, id: newId() })), resultsDemo: data.demo });
     } catch (e) {
+      if (e instanceof AccessError) setAskCode(true);
       setError(e instanceof Error ? e.message : 'Valami elromlott. Próbáld újra.');
     } finally {
       setLoading(false);
@@ -105,6 +114,10 @@ export default function Pantry() {
       </Section>
 
       <View style={{ gap: 12 }}>
+        {askCode && (
+          <Field value={s.accessCode} onChangeText={(accessCode) => s.set({ accessCode })} onSubmitEditing={cook} maxLength={64}
+            autoCapitalize="none" autoCorrect={false} placeholder="Belépőkód" accessibilityLabel="Belépőkód" />
+        )}
         <Button icon="flame" disabled={loading || !s.pantry.length} onPress={cook}
           label={loading ? `${chef.name} gondolkodik…` : s.results.length ? 'Kérek három másikat' : 'Mit főzzek ebből?'} />
         {loading && (

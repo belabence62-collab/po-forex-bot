@@ -6,8 +6,8 @@ from telegram import Update
 from telegram.ext import Updater, CommandHandler, CallbackContext
 
 # ====== TELEGRAM ADATOK (Railway Variables-ben legyenek) ======
-TOKEN = os.getenv("8234300724:AAFT4EQqgKXegAe7GyFc8ytL84-14K-vjWY")
-CHAT_ID = int(os.getenv("6632474827"))
+TOKEN = os.getenv("TELEGRAM_TOKEN")
+CHAT_ID = int(os.getenv("CHAT_ID"))
 
 # ====== FOREX PÁROK (TELJES LISTA) ======
 FOREX_PAIRS = [

@@ -33,11 +33,32 @@ Módosítás után indítsd újra a programot.
 
 A telefon a `src/app/api/receptek+api.ts` szerveroldali végpontot hívja, az hívja a Claude-ot (`claude-opus-5-6`). Így a kulcs nem kerül bele az alkalmazásba. Ennél a modellnél az Anthropic 30 napig megőrzi a kéréseket. Ha a modell elutasít egy kérést, az API automatikusan egy másik Claude-modellel próbálja újra (`fallbacks`).
 
-## Áruházi kiadás előtt
+## Éles szerver (Railway)
 
-1. A szerveroldali részt ki kell tenni egy szerverre (`npx expo export --platform web`, majd például `npx eas-cli@latest deploy`), az API-kulccsal együtt.
-2. A címét add meg az `app.json` fájlban: `"plugins": [["expo-router", { "origin": "https://..." }], "expo-font"]`.
-3. A végpontnak most nincs bejelentkezése vagy használati korlátja. Nyilvános kiadás előtt ez szükséges, különben bárki a te kulcsod terhére kérhet receptet.
-4. Apple- és Google-fejlesztői fiók kell hozzá, a build: `npx eas-cli@latest build`.
+1. A Railway-en hozz létre egy szolgáltatást ebből a repóból, **Root Directory**: `/falat`. A többit a `railway.json` beállítja.
+2. Add meg a változókat (Variables):
+
+| Változó | Mire való |
+|---|---|
+| `ANTHROPIC_API_KEY` | a Claude API-kulcs |
+| `FALAT_ACCESS_CODE` | belépőkód; aki nem tudja, nem kérhet receptet. Az app az első kérésnél kéri be. |
+| `FALAT_DAILY_PER_USER` | napi kérések egy internetcímről (alap: 10) |
+| `FALAT_DAILY_TOTAL` | napi kérések összesen (alap: 50) |
+
+3. Settings, Networking, **Generate Domain**: ez lesz az app címe. Böngészőből máris használható.
+4. A Claude Console-ban állíts be havi költési korlátot is. Ez a végső fék, mert a napi számlálók újraindításkor nullázódnak.
+
+Helyben ugyanez: `npm run build`, majd `npm run serve`.
+
+## Telepíthető app
+
+1. Írd be a szerver címét az `eas.json` fájlba: `"FALAT_ORIGIN": "https://..."`.
+2. `npx eas-cli@latest login`, majd `npx eas-cli@latest init` (ingyenes Expo-fiók kell).
+3. Androidos APK kipróbáláshoz: `npx eas-cli@latest build --profile preview --platform android`
+4. Áruházba: `npx eas-cli@latest build --profile production`, majd `npx eas-cli@latest submit`. Ehhez fizetős Apple-, illetve Google-fejlesztői fiók és adatvédelmi tájékoztató kell.
+
+Az app azonosítója `hu.falat.app`. Ha mást szeretnél, az első feltöltés előtt írd át az `app.json` fájlban, később már nem lehet.
+
+Ha teljesen nyilvános alkalmazást szeretnél belépőkód nélkül, előbb felhasználói fiókok kellenek.
 
 Ellenőrzés: `npm run typecheck`

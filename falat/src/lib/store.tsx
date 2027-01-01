@@ -11,6 +11,7 @@ type State = {
   minutes: number;
   servings: number;
   goal: number;
+  accessCode: string;
   results: Recipe[];
   resultsDemo: boolean;
   saved: Recipe[];
@@ -19,7 +20,7 @@ type State = {
 };
 
 const INITIAL: State = {
-  pantry: [], chef: 'nagyi', diet: 'Mindenevő', avoid: '', minutes: 30, servings: 2, goal: 2000,
+  pantry: [], chef: 'nagyi', diet: 'Mindenevő', avoid: '', minutes: 30, servings: 2, goal: 2000, accessCode: '',
   results: [], resultsDemo: false, saved: [], log: [], shopping: [],
 };
 const KEY = 'falat:v1';

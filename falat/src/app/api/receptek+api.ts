@@ -2,6 +2,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 
 import { demoRecipes } from '@/lib/demo';
+import { admit } from '@/lib/limits';
 import { CHEFS, RecipeListSchema, RequestSchema, type RecipeRequest, type RecipeResponse } from '@/lib/types';
 
 // Ez a fájl csak a szerveren fut, így az API-kulcs nem kerül be a telefonos alkalmazásba.
@@ -34,6 +35,9 @@ export async function POST(request: Request) {
   const parsed = RequestSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return fail(400, 'Hibás kérés. Ellenőrizd az alapanyagokat, és próbáld újra.');
   if (process.env.FALAT_DEMO === '1') return Response.json(demoRecipes(parsed.data));
+
+  const denied = admit(request);
+  if (denied) return Response.json({ error: denied.error, code: denied.code }, { status: denied.status });
 
   try {
     const client = new Anthropic({ timeout: 110_000, maxRetries: 1 });
