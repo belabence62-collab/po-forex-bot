@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="hu"><head><meta charset="utf-8">
+<title>FiveM ruhatervező</title>
+<meta name="claude:search" content="Ruhatervező FiveM szerverhez: GTA V ruhatextúrák (YTD) megnyitása, tervezése rétegekkel, és letöltés kész szerver-resource ZIP-ként. Képek, feliratok, minták, ecset, színváltozatok. Kék szabásminta-asztalon fekvő textúra, mellette rétegek és beállítások. Más néven ruhaszerkesztő, clothing designer, YTD editor.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;800&family=Anton&family=Bebas+Neue&family=Oswald:wght@700&family=Pacifico&family=Press+Start+2P&family=Russo+One&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#14151c);--ink:light-dark(#14151c,#f2f3f8);--mut:light-dark(#5a5d6e,#a6aabd);--line:light-dark(#dcdde6,#30323f);--soft:light-dark(#f0f1f6,#20222c);--table:light-dark(#2447d8,#15277a);--hot:#ff5a36}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Archivo,system-ui,sans-serif;display:grid;grid-template:auto minmax(0,1fr)/272px minmax(0,1fr) 300px;overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+button{min-height:40px;padding:0 13px;border:0;border-radius:8px;background:var(--soft);font-weight:600;cursor:pointer}
+button:hover{background:var(--line)}button:disabled{opacity:.4;cursor:default}
+button.hot{background:var(--hot);color:#14151c}button.on{background:var(--ink);color:var(--bg)}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+header{grid-column:1/-1;display:flex;gap:8px;align-items:center;padding:8px 14px;border-bottom:1px solid var(--line)}
+h1{font-size:20px;font-weight:800;margin:0 auto 0 0;line-height:1.1}
+h2{font-size:16px;font-weight:800;margin:0}
+aside{overflow:auto;padding:14px;display:grid;gap:22px;align-content:start}
+section{display:grid;gap:9px}
+.head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#left{grid-area:2/1}#right{grid-area:2/3}#stage{grid-area:2/2;position:relative;background:var(--table);overflow:hidden;touch-action:none}
+#cv{position:absolute;inset:0;width:100%;height:100%;cursor:grab}
+#tools{position:absolute;left:12px;right:12px;bottom:12px;display:flex;gap:6px;justify-content:center;flex-wrap:wrap;pointer-events:none}
+#tools>*{pointer-events:auto;box-shadow:0 2px 0 #0003;background:var(--bg)}#tools .on{background:var(--hot);color:#14151c}
+#note{position:absolute;left:12px;right:12px;top:10px;color:#fff;font-size:14px;text-align:center;pointer-events:none}
+.row{display:flex;align-items:center;gap:6px;border-radius:8px;background:var(--soft);padding-right:4px}
+.row.sel{background:var(--ink);color:var(--bg)}
+.row>button{background:none;color:inherit;padding:0 8px}.row>.nm{flex:1;text-align:left;padding:6px 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row small{display:block;font-weight:400;opacity:.75;overflow:hidden;text-overflow:ellipsis}
+.add{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+label.f{display:grid;grid-template-columns:104px minmax(0,1fr);align-items:center;gap:8px;min-height:40px}
+label.c{display:flex;gap:10px;align-items:center;min-height:40px}
+input[type=text],input[type=number],select{width:100%;min-height:40px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:16px}
+input[type=color]{width:100%;height:40px;padding:3px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+input[type=range]{width:100%;height:32px;accent-color:var(--hot)}input[type=checkbox]{width:20px;height:20px;accent-color:var(--hot)}
+.btns{display:flex;flex-wrap:wrap;gap:6px}
+.hint{color:var(--mut);font-size:13.5px;margin:0}code{font:13px/1.4 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+.file{background:var(--soft);padding:9px 11px;border-radius:8px}
+dialog{border:0;border-radius:14px;background:var(--bg);color:var(--ink);padding:22px;width:min(620px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto}
+dialog::backdrop{background:#0a0c16b0}dialog section{gap:12px}dialog ol{margin:0;padding-left:22px;display:grid;gap:8px}
+#list{display:grid;gap:5px;max-height:32vh;overflow:auto}
+#msg{min-height:22px;font-weight:600}.bad{color:light-dark(#b3200a,#ff8a70)}
+#toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:11px 16px;border-radius:10px;max-width:calc(100vw - 32px);z-index:9}
+#toast:empty{display:none}
+nav{display:none}
+@media(max-width:940px){
+body{grid-template:auto 46% auto minmax(0,1fr)/minmax(0,1fr)}
+nav{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:8px 12px;border-bottom:1px solid var(--line)}
+#stage{grid-area:2/1}nav{grid-row:3}#left,#right{grid-area:4/1;display:none}
+body[data-tab=items] #left,body[data-tab=layers] #left,body[data-tab=props] #right{display:grid}
+body[data-tab=items] #s-layers,body[data-tab=layers] #s-items{display:none}
+header{padding:8px 12px;gap:6px}header button{padding:0 10px}h1{font-size:17px}
+#tools{bottom:8px;left:6px;right:6px;gap:4px}#tools button{padding:0 9px;font-size:14px}}
+@media(max-width:480px){.wide{display:none}}
+</style></head>
+<body data-tab="layers">
+<header><h1>FiveM ruhatervező</h1>
+<button id="undo" aria-label="Visszavonás">Vissza</button><button id="redo" class="wide" aria-label="Mégis">Előre</button>
+<button id="help">Súgó</button><button id="export" class="hot">Exportálás</button></header>
+<main id="stage"><canvas id="cv" tabindex="0" aria-label="A ruha textúrája"></canvas><div id="note"></div>
+<div id="tools"><button id="t-move" class="on">Mozgat</button><button id="t-draw">Ecset</button><button id="t-erase">Radír</button><button id="t-guide" class="on">Vonalak</button><button id="t-fit">Teljes</button></div></main>
+<nav><button data-tab="items">Ruhák</button><button data-tab="layers">Rétegek</button><button data-tab="props">Beállítás</button></nav>
+<aside id="left">
+<section id="s-items"><h2>Ruhák</h2><div id="items" class="add" style="grid-template-columns:1fr"></div>
+<div class="btns"><button id="i-open">YTD vagy kép megnyitása</button><button id="i-new">Üres ruha</button><button id="i-var">Színváltozat</button></div>
+<p class="hint">A munkád ebben a böngészőben magától mentődik.</p>
+<div class="btns"><button id="p-save">Projekt mentése</button><button id="p-load">Projekt betöltése</button></div></section>
+<section id="s-layers"><h2>Rétegek</h2><div class="add"><button id="a-img">Kép</button><button id="a-text">Felirat</button><button id="a-shape">Forma</button><button id="a-pat">Minta</button></div>
+<div id="layers" class="add" style="grid-template-columns:1fr"></div></section></aside>
+<aside id="right"><section id="props"></section></aside>
+<dialog id="d-export"><section><div class="head"><h2>Exportálás a szerverre</h2><button data-close>Bezárás</button></div>
+<label class="f">Resource neve<input type="text" id="pack" maxlength="40"></label><div id="list"></div><div id="msg" role="status"></div>
+<div class="btns"><button id="x-go" class="hot">Resource ZIP letöltése</button><button id="x-png">Ez a ruha PNG-ben</button><button id="x-info">Csak a /ruhainfo eszköz</button></div>
+<p class="hint">A ZIP tartalma: fxmanifest.lua, client.lua, ruhak.lua és a stream mappa a kész .ytd fájlokkal. Csomagold ki a szerver resources mappájába, majd írd a server.cfg-be: <code>ensure <span id="ens"></span></code></p></section></dialog>
+<dialog id="d-help"><section><div class="head"><h2>Így lesz belőle ruha a játékban</h2><button data-close>Bezárás</button></div>
+<ol><li><b>Válassz ruhát.</b> Az Exportálás ablakból töltsd le a „Csak a /ruhainfo eszköz” ZIP-et, és indítsd el a szervereden. Vedd fel a játékban az átalakítandó ruhát, majd írd be: <code>/ruhainfo</code>. Kiírja a fájl nevét.</li>
+<li><b>Mentsd ki az eredetit.</b> OpenIV-ben vagy CodeWalkerben (Legacy GTA V) keress rá a <code>^</code> utáni részre, például <code>jbib_diff_005_a_uni.ytd</code>. A mappa neve a <code>^</code> előtti rész. Saját, megvett vagy letöltött ruhacsomag .ytd fájlja is jó.</li>
+<li><b>Nyisd meg itt.</b> Így látod, a textúra melyik része kerül a mellre, hátra, ujjra. Ha a fájlnévben nincs benne a nem vagy a gyűjtemény, állítsd be a ruha adatainál.</li>
+<li><b>Tervezz, majd exportálj.</b> A ZIP-et csomagold ki a <code>resources</code> mappába, add a <code>server.cfg</code>-hez, és indítsd újra a szervert.</li>
+<li><b>Próbáld fel.</b> <code>/ruhak</code> a lista, <code>/ruha 1</code> felveszi az elsőt. Tartósan a szervered ruhaboltjában vedd fel ugyanazt a ruhát.</li></ol>
+<p class="hint">A program a ruha külsejét (textúráját) cseréli, a szabását (3D modelljét) nem. Az eredeti ruha helyére kerül, ezért a szervereden mindenki az új kinézetet látja. Olyan színváltozat betűjét használd, amely az adott ruhánál létezik.</p>
+<p class="hint">Egérrel: görgő a nagyítás. Telefonon két ujj. Delete töröl, Ctrl+Z visszavon, Ctrl+D másol, a nyilak finoman mozgatnak.</p></section></dialog>
+<div id="toast" role="status"></div><input type="file" id="file" hidden>
+<script type="text/plain" id="lua">-- Ruhatervező: a saját ruhák felpróbálása és a viselt ruha fájlnevének kiírása.
+-- Keretrendszertől független (ESX, QBCore, Qbox vagy önálló szerver).
+--   /ruhak       a csomag ruháinak listája
+--   /ruha 1      az 1. ruha felvétele (csak próba, a karakteredhez nem menti el)
+--   /ruhainfo    kiírja, melyik .ytd fájlhoz tartozik, ami most rajtad van
+
+local PARANCSOK = true -- éles szerveren állítsd false-ra, ha a játékosok ne használhassák
+
+local KOMPONENS = {
+    [1] = 'berd', [3] = 'uppr', [4] = 'lowr', [5] = 'hand', [6] = 'feet', [7] = 'teef',
+    [8] = 'accs', [9] = 'task', [10] = 'decl', [11] = 'jbib'
+}
+local KIEGESZITO = { [0] = 'p_head', [1] = 'p_eyes', [2] = 'p_ears', [6] = 'p_lwrist', [7] = 'p_rwrist' }
+local NEM = { [`mp_m_freemode_01`] = 'm', [`mp_f_freemode_01`] = 'f' }
+
+local function uzenet(szoveg)
+    print(szoveg)
+    TriggerEvent('chat:addMessage', { color = { 255, 90, 54 }, args = { 'Ruhatervező', szoveg } })
+end
+
+local function fajlnev(nem, kulcs, gyujtemeny, szam, textura)
+    local kieg = kulcs:sub(1, 2) == 'p_'
+    gyujtemeny = (gyujtemeny or ''):lower()
+    return ('mp_%s_freemode_01%s%s^%s_diff_%03d_%s%s.ytd'):format(
+        nem, kieg and '_p' or '', gyujtemeny ~= '' and ('_' .. gyujtemeny) or '',
+        kulcs, szam, string.char(97 + textura), kieg and '' or '_uni')
+end
+
+local function felvesz(ruha)
+    local ped = PlayerPedId()
+    if NEM[GetEntityModel(ped)] ~= ruha.nem then
+        return uzenet(('"%s" %s karakterre készült.'):format(ruha.nev, ruha.nem == 'm' and 'férfi' or 'női'))
+    end
+    if ruha.kieg then
+        if ruha.textura >= GetNumberOfPedCollectionPropTextureVariations(ped, ruha.hely, ruha.gyujtemeny, ruha.szam) then
+            return uzenet('Ilyen sorszámú kiegészítő nincs a játékban: ' .. ruha.nev)
+        end
+        SetPedCollectionPropIndex(ped, ruha.hely, ruha.gyujtemeny, ruha.szam, ruha.textura, true)
+    else
+        if not IsPedCollectionComponentVariationValid(ped, ruha.hely, ruha.gyujtemeny, ruha.szam, ruha.textura) then
+            return uzenet('Ilyen sorszámú ruha vagy színváltozat nincs a játékban: ' .. ruha.nev)
+        end
+        SetPedCollectionComponentVariation(ped, ruha.hely, ruha.gyujtemeny, ruha.szam, ruha.textura, 0)
+    end
+    uzenet('Rajtad van: ' .. ruha.nev)
+end
+
+if PARANCSOK then
+    RegisterCommand('ruhak', function()
+        if #RUHAK == 0 then return uzenet('Ebben a csomagban nincs ruha.') end
+        for i, ruha in ipairs(RUHAK) do
+            uzenet(('%d. %s (%s)'):format(i, ruha.nev, ruha.nem == 'm' and 'férfi' or 'női'))
+        end
+    end, false)
+
+    RegisterCommand('ruha', function(_, args)
+        local ruha = RUHAK[tonumber(args[1] or '') or 0]
+        if not ruha then return uzenet('Használat: /ruha sorszám (lista: /ruhak)') end
+        felvesz(ruha)
+    end, false)
+
+    RegisterCommand('ruhainfo', function()
+        local ped = PlayerPedId()
+        local nem = NEM[GetEntityModel(ped)]
+        if not nem then return uzenet('Ez csak az online férfi és női karakterrel működik.') end
+        for hely, kulcs in pairs(KOMPONENS) do
+            local szam = GetPedDrawableVariation(ped, hely)
+            local gy = GetPedCollectionNameFromDrawable(ped, hely, szam)
+            local helyi = GetPedCollectionLocalIndexFromDrawable(ped, hely, szam)
+            if gy and helyi >= 0 then uzenet(fajlnev(nem, kulcs, gy, helyi, GetPedTextureVariation(ped, hely))) end
+        end
+        for hely, kulcs in pairs(KIEGESZITO) do
+            local szam = GetPedPropIndex(ped, hely)
+            if szam >= 0 then
+                local gy = GetPedCollectionNameFromProp(ped, hely, szam)
+                local helyi = GetPedCollectionLocalIndexFromProp(ped, hely, szam)
+                if gy and helyi >= 0 then uzenet(fajlnev(nem, kulcs, gy, helyi, GetPedPropTextureIndex(ped, hely))) end
+            end
+        end
+        uzenet('Ha _uni végű fájlt nem találsz, keresd ugyanezt _whi végűként.')
+    end, false)
+end
+</script>
+<script>// YTD (GTA V legacy textúratár) olvasó/író, DXT tömörítő és ZIP készítő.
+// Nincs függősége; böngészőben és Node alatt is fut.
+const Core = (() => {
+  const FMT = { DXT1: 0x31545844, DXT3: 0x33545844, DXT5: 0x35545844, BC7: 0x20374342, ARGB: 21, XRGB: 22, ABGR: 32 };
+  const SYS = 0x50000000, GFX = 0x60000000;
+
+  function joaat(s) {
+    let h = 0;
+    for (const c of new TextEncoder().encode(s.toLowerCase())) { h = (h + c) >>> 0; h = (h + (h << 10)) >>> 0; h = (h ^ (h >>> 6)) >>> 0; }
+    h = (h + (h << 3)) >>> 0; h = (h ^ (h >>> 11)) >>> 0; return (h + (h << 15)) >>> 0;
+  }
+  async function pipe(data, stream) {
+    return new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(stream)).arrayBuffer());
+  }
+  const flagSize = f => (0x200 << (f & 15)) * (((f >>> 27) & 1) + (((f >>> 26) & 1) << 1) + (((f >>> 25) & 1) << 2) + (((f >>> 24) & 1) << 3) +
+    (((f >>> 17) & 127) << 4) + (((f >>> 11) & 63) << 5) + (((f >>> 7) & 15) << 6) + (((f >>> 5) & 3) << 7) + (((f >>> 4) & 1) << 8));
+  const levelSize = (fmt, w, h) => {
+    w = Math.max(1, w); h = Math.max(1, h);
+    const blocks = Math.ceil(w / 4) * Math.ceil(h / 4);
+    return fmt === FMT.DXT1 ? blocks * 8 : fmt === FMT.DXT3 || fmt === FMT.DXT5 || fmt === FMT.BC7 ? blocks * 16 : w * h * 4;
+  };
+
+  async function parseYtd(file) {
+    const head = new DataView(file.buffer, file.byteOffset, file.byteLength);
+    if (file.length < 32 || head.getUint32(0, true) !== 0x37435352) throw Error('Ez nem YTD fájl (hiányzik az RSC7 fejléc). Az eredeti .ytd fájlt mentsd ki, ne openFormats (.otd) változatban.');
+    const version = head.getUint32(4, true);
+    if (version !== 13) throw Error(version === 5 ? 'Ez az Enhanced kiadás YTD-je. A FiveM a Legacy változatot használja, onnan mentsd ki.' : 'Ez nem textúratár (verzió: ' + version + ').');
+    const sys = flagSize(head.getUint32(8, true));
+    let d;
+    try { d = await pipe(file.subarray(16), new DecompressionStream('deflate-raw')); } catch { throw Error('A YTD sérült vagy titkosított, nem bontható ki.'); }
+    const v = new DataView(d.buffer);
+    const at = lo => lo >= GFX ? lo - GFX + sys : lo - SYS;
+    const list = at(v.getUint32(0x30, true)), n = v.getUint16(0x38, true), out = [];
+    for (let i = 0; i < n; i++) {
+      const p = at(v.getUint32(list + i * 8, true)), np = at(v.getUint32(p + 0x28, true));
+      let e = np; while (d[e]) e++;
+      const t = {
+        name: new TextDecoder().decode(d.subarray(np, e)), unk32: v.getUint16(p + 0x32, true), usage: v.getUint32(p + 0x40, true), extra: v.getUint32(p + 0x48, true),
+        w: v.getUint16(p + 0x50, true), h: v.getUint16(p + 0x52, true), stride: v.getUint16(p + 0x56, true), format: v.getUint32(p + 0x58, true), levels: v.getUint8(p + 0x5d),
+      };
+      const q = at(v.getUint32(p + 0x70, true));
+      let len = 0;
+      for (let l = 0; l < t.levels; l++) len += levelSize(t.format, t.w >> l, t.h >> l);
+      t.data = d.slice(q, q + len);
+      out.push(t);
+    }
+    if (!out.length) throw Error('Ebben a YTD-ben nincs textúra.');
+    return out;
+  }
+
+  // Lapkiosztás a nagy adatblokkokhoz: öt laposztály, mindegyik kétszer akkora, mint az előző.
+  function pages(sizes) {
+    const caps = [127, 63, 15, 3, 1], max = Math.max(...sizes), min = Math.min(...sizes);
+    for (let sh = 0; sh < 16; sh++) {
+      const base = 0x2000 * 2 ** sh;
+      if (base * 16 < max || (base < min && sh < 15)) continue;
+      const cnt = [0, 0, 0, 0, 0], cls = sizes.map(s => { let c = 0; while (base * 2 ** c < s) c++; return [c, cnt[c]++]; });
+      if (cnt.some((c, i) => c > caps[i])) continue;
+      const start = []; let o = 0;
+      for (let c = 4; c >= 0; c--) { start[c] = o; o += cnt[c] * base * 2 ** c; }
+      return { flags: (sh | cnt[4] << 4 | cnt[3] << 5 | cnt[2] << 7 | cnt[1] << 11 | cnt[0] << 17) >>> 0, total: o, count: cnt.reduce((a, b) => a + b), pos: cls.map(([c, i]) => start[c] + i * base * 2 ** c) };
+    }
+    throw Error('Túl nagy textúra.');
+  }
+
+  async function buildYtd(textures) {
+    const tx = textures.map(t => ({ ...t, hash: joaat(t.name), nb: new TextEncoder().encode(t.name) })).sort((a, b) => a.hash - b.hash);
+    const g = pages(tx.map(t => t.data.length)), al = x => (x + 15) & ~15;
+    let o = 64; const info = o; o = al(o + 16 + 8 * (1 + g.count));
+    const hashes = o; o = al(o + 4 * tx.length);
+    const ptrs = o; o = al(o + 8 * tx.length);
+    for (const t of tx) { t.at = o; o += 144; }
+    for (const t of tx) { t.np = o; o = al(o + t.nb.length + 1); }
+    const s = pages([o]), d = new Uint8Array(s.total + g.total), v = new DataView(d.buffer), u32 = (p, x) => v.setUint32(p, x, true), u16 = (p, x) => v.setUint16(p, x, true);
+    u32(4, 1); u32(8, SYS + info); u32(0x18, 1);
+    u32(0x20, SYS + hashes); u16(0x28, tx.length); u16(0x2a, tx.length);
+    u32(0x30, SYS + ptrs); u16(0x38, tx.length); u16(0x3a, tx.length);
+    d[info + 8] = s.count; d[info + 9] = g.count;
+    tx.forEach((t, i) => {
+      u32(hashes + i * 4, t.hash); u32(ptrs + i * 8, SYS + t.at);
+      const p = t.at;
+      u32(p + 4, 1); u32(p + 0x28, SYS + t.np); u16(p + 0x30, 1); u16(p + 0x32, t.unk32 ?? 128);
+      u32(p + 0x40, t.usage ?? 20); u32(p + 0x48, t.extra ?? 0);
+      u16(p + 0x50, t.w); u16(p + 0x52, t.h); u16(p + 0x54, 1); u16(p + 0x56, t.stride); u32(p + 0x58, t.format); d[p + 0x5d] = t.levels;
+      u32(p + 0x70, GFX + g.pos[i]);
+      d.set(t.nb, t.np); d.set(t.data, s.total + g.pos[i]);
+    });
+    const c = await pipe(d, new CompressionStream('deflate-raw')), out = new Uint8Array(16 + c.length), hv = new DataView(out.buffer);
+    hv.setUint32(0, 0x37435352, true); hv.setUint32(4, 13, true); hv.setUint32(8, s.flags, true); hv.setUint32(12, (g.flags | 13 << 28) >>> 0, true);
+    out.set(c, 16);
+    return out;
+  }
+
+  // --- DXT kitömörítés (csak a legnagyobb szint) ---
+  function decode(t) {
+    const { w, h, format: f, data: d } = t, out = new Uint8ClampedArray(w * h * 4);
+    if (f === FMT.ARGB || f === FMT.XRGB || f === FMT.ABGR) {
+      const r = f === FMT.ABGR ? 0 : 2;
+      for (let i = 0; i < w * h * 4; i += 4) { out[i] = d[i + r]; out[i + 1] = d[i + 1]; out[i + 2] = d[i + 2 - r]; out[i + 3] = f === FMT.XRGB ? 255 : d[i + 3]; }
+      return out;
+    }
+    if (f !== FMT.DXT1 && f !== FMT.DXT3 && f !== FMT.DXT5) return null;
+    const c = new Uint8Array(16), a = new Uint8Array(16), al = new Uint8Array(8); let p = 0;
+    for (let y = 0; y < h; y += 4) for (let x = 0; x < w; x += 4) {
+      a.fill(255);
+      if (f === FMT.DXT3) { for (let i = 0; i < 16; i++) a[i] = ((d[p + (i >> 1)] >> ((i & 1) * 4)) & 15) * 17; p += 8; }
+      if (f === FMT.DXT5) {
+        const a0 = al[0] = d[p], a1 = al[1] = d[p + 1];
+        for (let i = 1; i < 7; i++) al[i + 1] = a0 > a1 ? ((7 - i) * a0 + i * a1) / 7 : i < 5 ? ((5 - i) * a0 + i * a1) / 5 : i === 5 ? 0 : 255;
+        for (let g = 0; g < 2; g++) { const q = p + 2 + g * 3, b = d[q] | d[q + 1] << 8 | d[q + 2] << 16; for (let i = 0; i < 8; i++) a[g * 8 + i] = al[(b >> (i * 3)) & 7]; }
+        p += 8;
+      }
+      const c0 = d[p] | d[p + 1] << 8, c1 = d[p + 2] | d[p + 3] << 8;
+      [c0, c1].forEach((k, i) => { const r = k >> 11, g = (k >> 5) & 63, b = k & 31; c[i * 4] = r << 3 | r >> 2; c[i * 4 + 1] = g << 2 | g >> 4; c[i * 4 + 2] = b << 3 | b >> 2; c[i * 4 + 3] = 255; });
+      const four = c0 > c1 || f !== FMT.DXT1;
+      for (let k = 0; k < 3; k++) { c[8 + k] = four ? (2 * c[k] + c[4 + k]) / 3 : (c[k] + c[4 + k]) / 2; c[12 + k] = four ? (c[k] + 2 * c[4 + k]) / 3 : 0; }
+      c[11] = 255; c[15] = four ? 255 : 0;
+      for (let i = 0; i < 16; i++) {
+        const X = x + (i & 3), Y = y + (i >> 2); if (X >= w || Y >= h) continue;
+        const k = ((d[p + 4 + (i >> 2)] >> ((i & 3) * 2)) & 3) * 4, o = (Y * w + X) * 4;
+        out[o] = c[k]; out[o + 1] = c[k + 1]; out[o + 2] = c[k + 2]; out[o + 3] = f === FMT.DXT1 ? c[k + 3] : a[i];
+      }
+      p += 8;
+    }
+    return out;
+  }
+
+  // --- DXT1 / DXT5 tömörítés: főtengely + egy legkisebb négyzetes finomítás ---
+  const clamp = (x, m) => x < 0 ? 0 : x > m ? m : x;
+  function encodeLevel(px, w, h, alpha, out, p) {
+    const B = new Float32Array(48), A = new Uint8Array(16), pal = new Float32Array(12), W0 = [1, 0, 2 / 3, 1 / 3];
+    const q565 = (r, g, b) => clamp(Math.round(r * 31 / 255), 31) << 11 | clamp(Math.round(g * 63 / 255), 63) << 5 | clamp(Math.round(b * 31 / 255), 31);
+    const un = (k, o) => { const r = k >> 11, g = (k >> 5) & 63, b = k & 31; pal[o] = r << 3 | r >> 2; pal[o + 1] = g << 2 | g >> 4; pal[o + 2] = b << 3 | b >> 2; };
+    const fit = (c0, c1) => {
+      if (c0 < c1) [c0, c1] = [c1, c0];
+      un(c0, 0); un(c1, 3);
+      for (let k = 0; k < 3; k++) { pal[6 + k] = (2 * pal[k] + pal[3 + k]) / 3; pal[9 + k] = (pal[k] + 2 * pal[3 + k]) / 3; }
+      let err = 0, bits = 0;
+      for (let i = 0; i < 16; i++) {
+        let best = 1e9, bi = 0;
+        for (let j = 0; j < (c0 === c1 ? 1 : 4); j++) { const r = B[i * 3] - pal[j * 3], g = B[i * 3 + 1] - pal[j * 3 + 1], b = B[i * 3 + 2] - pal[j * 3 + 2], e = r * r + g * g + b * b; if (e < best) { best = e; bi = j; } }
+        err += best; bits |= bi << (i * 2);
+      }
+      return { c0, c1, err, bits: bits >>> 0 };
+    };
+    for (let y = 0; y < h; y += 4) for (let x = 0; x < w; x += 4) {
+      let mr = 0, mg = 0, mb = 0;
+      for (let i = 0; i < 16; i++) {
+        const o = (Math.min(y + (i >> 2), h - 1) * w + Math.min(x + (i & 3), w - 1)) * 4;
+        mr += B[i * 3] = px[o]; mg += B[i * 3 + 1] = px[o + 1]; mb += B[i * 3 + 2] = px[o + 2]; A[i] = px[o + 3];
+      }
+      if (alpha) {
+        let hi = 0, lo = 255; for (const a of A) { if (a > hi) hi = a; if (a < lo) lo = a; }
+        out[p] = hi; out[p + 1] = lo;
+        for (let g = 0; g < 2; g++) {
+          let b = 0;
+          if (hi > lo) for (let i = 0; i < 8; i++) { const s = Math.round((hi - A[g * 8 + i]) * 7 / (hi - lo)); b |= (s === 0 ? 0 : s === 7 ? 1 : s + 1) << (i * 3); }
+          out[p + 2 + g * 3] = b; out[p + 3 + g * 3] = b >> 8; out[p + 4 + g * 3] = b >> 16;
+        }
+        p += 8;
+      }
+      mr /= 16; mg /= 16; mb /= 16;
+      let rr = 0, rg = 0, rb = 0, gg = 0, gb = 0, bb = 0;
+      for (let i = 0; i < 16; i++) { const r = B[i * 3] - mr, g = B[i * 3 + 1] - mg, b = B[i * 3 + 2] - mb; rr += r * r; rg += r * g; rb += r * b; gg += g * g; gb += g * b; bb += b * b; }
+      let vr = rr + 1e-3, vg = rg, vb = rb;
+      if (gg > rr && gg >= bb) { vr = rg; vg = gg; vb = gb; } else if (bb > rr) { vr = rb; vg = gb; vb = bb; }
+      for (let k = 0; k < 4; k++) { const a = rr * vr + rg * vg + rb * vb, b = rg * vr + gg * vg + gb * vb, c = rb * vr + gb * vg + bb * vb, m = Math.hypot(a, b, c) || 1; vr = a / m; vg = b / m; vb = c / m; }
+      let lo = 1e9, hi = -1e9;
+      for (let i = 0; i < 16; i++) { const t = (B[i * 3] - mr) * vr + (B[i * 3 + 1] - mg) * vg + (B[i * 3 + 2] - mb) * vb; if (t < lo) lo = t; if (t > hi) hi = t; }
+      let r = fit(q565(mr + vr * hi, mg + vg * hi, mb + vb * hi), q565(mr + vr * lo, mg + vg * lo, mb + vb * lo));
+      if (r.err > 16) {
+        let aa = 0, ab = 0, b2 = 0; const P = [0, 0, 0], Q = [0, 0, 0];
+        for (let i = 0; i < 16; i++) { const a = W0[(r.bits >>> (i * 2)) & 3], b = 1 - a; aa += a * a; ab += a * b; b2 += b * b; for (let k = 0; k < 3; k++) { P[k] += a * B[i * 3 + k]; Q[k] += b * B[i * 3 + k]; } }
+        const det = aa * b2 - ab * ab;
+        if (Math.abs(det) > 1e-6) {
+          const e0 = P.map((x, k) => (x * b2 - Q[k] * ab) / det), e1 = Q.map((x, k) => (x * aa - P[k] * ab) / det), z = fit(q565(...e0), q565(...e1));
+          if (z.err < r.err) r = z;
+        }
+      }
+      out[p] = r.c0; out[p + 1] = r.c0 >> 8; out[p + 2] = r.c1; out[p + 3] = r.c1 >> 8;
+      out[p + 4] = r.bits; out[p + 5] = r.bits >> 8; out[p + 6] = r.bits >> 16; out[p + 7] = r.bits >> 24;
+      p += 8;
+    }
+    return p;
+  }
+  function half(px, w, h) {
+    const W = Math.max(1, w >> 1), H = Math.max(1, h >> 1), o = new Uint8ClampedArray(W * H * 4);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) for (let k = 0; k < 4; k++) {
+      const x1 = Math.min(x * 2 + 1, w - 1), y1 = Math.min(y * 2 + 1, h - 1);
+      o[(y * W + x) * 4 + k] = (px[(y * 2 * w + x * 2) * 4 + k] + px[(y * 2 * w + x1) * 4 + k] + px[(y1 * w + x * 2) * 4 + k] + px[(y1 * w + x1) * 4 + k]) / 4;
+    }
+    return o;
+  }
+  // RGBA képpontokból kész textúra, teljes mip-lánccal (4×4-ig).
+  function encode(px, w, h, meta = {}) {
+    let alpha = false;
+    for (let i = 3; i < px.length; i += 4) if (px[i] < 255) { alpha = true; break; }
+    const format = alpha ? FMT.DXT5 : FMT.DXT1;
+    let levels = 0, len = 0;
+    while (Math.min(w >> levels, h >> levels) >= 4) { len += levelSize(format, w >> levels, h >> levels); levels++; }
+    const data = new Uint8Array(len); let p = 0, cur = px;
+    for (let l = 0; l < levels; l++) { p = encodeLevel(cur, w >> l, h >> l, alpha, data, p); cur = half(cur, w >> l, h >> l); }
+    return { ...meta, w, h, levels, format, stride: alpha ? w : w / 2, data };
+  }
+
+  let crcT;
+  function crc(d) {
+    crcT ||= Uint32Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n; });
+    let c = -1; for (const b of d) c = crcT[(c ^ b) & 255] ^ (c >>> 8); return (c ^ -1) >>> 0;
+  }
+  // files: [[útvonal, szöveg | Uint8Array]]
+  function zip(files, now = new Date()) {
+    const parts = [], dir = []; let off = 0, dl = 0;
+    const time = now.getHours() << 11 | now.getMinutes() << 5 | now.getSeconds() >> 1, date = (now.getFullYear() - 1980) << 9 | (now.getMonth() + 1) << 5 | now.getDate();
+    for (const [name, body] of files) {
+      const n = new TextEncoder().encode(name), d = typeof body === 'string' ? new TextEncoder().encode(body) : body;
+      const mk = central => {
+        const e = central ? 46 : 30, b = new Uint8Array(e + n.length), v = new DataView(b.buffer), s = central ? 2 : 0;
+        v.setUint32(0, central ? 0x02014b50 : 0x04034b50, true); if (central) v.setUint16(4, 20, true);
+        v.setUint16(4 + s, 20, true); v.setUint16(6 + s, 0x800, true); v.setUint16(10 + s, time, true); v.setUint16(12 + s, date, true);
+        v.setUint32(14 + s, c, true); v.setUint32(18 + s, d.length, true); v.setUint32(22 + s, d.length, true); v.setUint16(26 + s, n.length, true);
+        if (central) v.setUint32(42, off, true);
+        b.set(n, e); return b;
+      };
+      const c = crc(d), l = mk(false), k = mk(true);
+      parts.push(l, d); dir.push(k); off += l.length + d.length; dl += k.length;
+    }
+    const e = new DataView(new ArrayBuffer(22));
+    e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, dl, true); e.setUint32(16, off, true);
+    return new Blob([...parts, ...dir, e.buffer], { type: 'application/zip' });
+  }
+
+  // --- FiveM fájlnevek ---
+  const KEYS = { jbib: 11, lowr: 4, feet: 6, accs: 8, uppr: 3, berd: 1, hand: 5, teef: 7, task: 9, decl: 10, p_head: 0, p_eyes: 1, p_ears: 2, p_lwrist: 6, p_rwrist: 7 };
+  const isProp = k => k.startsWith('p_');
+  function texName(i) { return `${i.type}_diff_${String(i.num).padStart(3, '0')}_${String.fromCharCode(97 + i.letter)}${isProp(i.type) ? '' : '_' + (i.suffix || 'uni')}`; }
+  function fileName(i) { return `mp_${i.gender}_freemode_01${isProp(i.type) ? '_p' : ''}${i.coll ? '_' + i.coll : ''}^${texName(i)}.ytd`; }
+  function parseName(s) {
+    s = s.toLowerCase().replace(/\.ytd$/, '').replace(/[ _]?\(\d+\)$/, '');
+    const [a, b] = s.includes('^') ? s.split('^') : ['', s], out = {};
+    const m = b.match(/^(p_[a-z]+|[a-z]+)_diff_(\d{3})_([a-z])(?:_([a-z]+))?$/);
+    if (m && m[1] in KEYS) Object.assign(out, { type: m[1], num: +m[2], letter: m[3].charCodeAt(0) - 97 }, m[4] && { suffix: m[4] });
+    const g = a.match(/^mp_([mf])_freemode_01(?:_(.+))?$/);
+    if (g) { let c = g[2] || ''; if (m && isProp(m[1])) c = c.replace(/^p(_|$)/, ''); out.gender = g[1]; out.coll = c; }
+    return out;
+  }
+  return { FMT, joaat, parseYtd, buildYtd, decode, encode, zip, KEYS, isProp, texName, fileName, parseName };
+})();
+if (typeof module !== 'undefined') module.exports = Core;
+</script>
+<script>{
+const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const uid = () => Math.random().toString(36).slice(2, 9), clone = o => JSON.parse(JSON.stringify(o)), R = Math.PI / 180;
+const TYPES = { jbib: 'Felső, kabát', accs: 'Póló (alsó réteg)', lowr: 'Nadrág, szoknya', feet: 'Cipő', uppr: 'Karok, kesztyű', berd: 'Maszk', hand: 'Táska, ejtőernyő', teef: 'Lánc, nyakkendő', task: 'Mellény', decl: 'Felvarró', p_head: 'Sapka, sisak', p_eyes: 'Szemüveg', p_ears: 'Fülbevaló', p_lwrist: 'Óra', p_rwrist: 'Karkötő' };
+const FONTS = { Anton: 'Anton', 'Bebas Neue': 'Bebas', Oswald: 'Oswald', 'Russo One': 'Russo', Pacifico: 'Pacifico (írott)', 'Press Start 2P': 'Pixel', Archivo: 'Archivo', Georgia: 'Georgia' };
+const FILLS = { solid: 'Egyszínű', stripes: 'Csíkos', checker: 'Kockás', dots: 'Pöttyös', camo: 'Terepminta', grad: 'Színátmenet' };
+const SHAPES = { rect: 'Téglalap', round: 'Lekerekített', ellipse: 'Ellipszis', star: 'Csillag', tri: 'Háromszög' };
+const BLEND = { 'source-over': 'Normál', multiply: 'Szorzás (anyagba olvad)', screen: 'Világosítás', overlay: 'Átfedés' };
+
+const newItem = o => ({ id: uid(), name: 'Új ruha', gender: 'm', type: 'jbib', num: 0, letter: 0, coll: '', suffix: 'uni', w: 1024, h: 1024, color: '#e9e9ec', tint: '#2447d8', tintAmt: 0, bright: 0, asset: '', alpha: '', cover: false, layers: [], ...o });
+const L = (kind, o) => ({ id: uid(), kind, name: '', x: .5, y: .5, w: .3, h: .3, rot: 0, op: 1, blend: 'source-over', flip: false, hide: false, ...o });
+function sample() {
+  return { pack: 'sajat_ruhak', assets: {}, items: [newItem({ name: 'Éjszakai műszak póló', color: '#1b1d26', sample: true, layers: [
+    L('shape', { name: 'Csíkos vállsáv', shape: 'rect', fill: 'stripes', c1: '#ff5a36', c2: '#1b1d26', scale: .05, x: .5, y: .1, w: 1, h: .08 }),
+    L('shape', { name: 'Hold', shape: 'ellipse', fill: 'grad', c1: '#ffd9cc', c2: '#ff5a36', scale: .1, x: .26, y: .36, w: .22, h: .22 }),
+    L('text', { name: '', text: 'ÉJSZAKAI', font: 'Anton', color: '#ffffff', size: .085, out: '#14151c', outW: .1, arc: 0, x: .26, y: .47 }),
+    L('text', { name: '', text: 'MŰSZAK', font: 'Anton', color: '#ffffff', size: .15, out: '#14151c', outW: 0, arc: 0, x: .74, y: .36 }),
+  ] })] };
+}
+
+let P = sample(), cur = P.items[0].id, sel = '', tool = 'move', guide = true, view = { z: 1, x: 0, y: 0 };
+let brush = { c: '#ff5a36', w: .02 }, hist = [], hi = -1, img = {}, dirty = true, saveT;
+const item = () => P.items.find(i => i.id === cur) || P.items[0], layer = () => item().layers.find(l => l.id === sel);
+const label = l => l.name || (l.kind === 'text' ? l.text : { image: 'Kép', shape: 'Forma', draw: 'Rajz' }[l.kind]);
+
+// ---- képek, mentés, visszavonás ----
+const loadImg = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(Error('Ez a kép nem nyitható meg.')); i.src = src; });
+const mk = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
+function keyed(im) {
+  const c = mk(im.naturalWidth, im.naturalHeight), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0);
+  const d = x.getImageData(0, 0, c.width, c.height), p = d.data;
+  for (let i = 0; i < p.length; i += 4) { const m = Math.min(p[i], p[i + 1], p[i + 2]); if (m > 225) p[i + 3] = Math.min(p[i + 3], (255 - m) * 8.5); }
+  x.putImageData(d, 0, 0); return c;
+}
+async function ready(project) {
+  const need = new Set(project.items.flatMap(i => [i.asset, i.alpha, ...i.layers.map(l => l.asset)]).filter(Boolean));
+  await Promise.all([...need].map(async a => { if (!img[a] && project.assets[a]) { const i = await loadImg(project.assets[a]); img[a] = { i, k: null }; } }));
+}
+const pic = (a, key) => { const r = img[a]; if (!r) return null; return key ? (r.k ||= keyed(r.i)) : r.i; };
+const idb = () => new Promise((ok, no) => { const r = indexedDB.open('fivem-ruhatervezo', 1); r.onupgradeneeded = () => r.result.createObjectStore('p'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+const store = async (mode, f) => { const d = await idb(); return new Promise((ok, no) => { const r = f(d.transaction('p', mode).objectStore('p')); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); };
+function save() { clearTimeout(saveT); saveT = setTimeout(() => store('readwrite', s => s.put({ ...P, cur }, 'proj')).catch(() => {}), 400); }
+function commit() { const s = JSON.stringify({ items: P.items, cur, sel }); if (s === hist[hi]) return; hist = hist.slice(0, hi + 1).slice(-60); hist.push(s); hi = hist.length - 1; save(); btns(); }
+function go(d) { if (!hist[hi + d]) return; hi += d; const s = JSON.parse(hist[hi]); P.items = s.items; cur = s.cur; sel = s.sel; save(); ui(); }
+function btns() { $('undo').disabled = hi < 1; $('redo').disabled = hi >= hist.length - 1; }
+let toastT; function toast(s) { $('toast').textContent = s; clearTimeout(toastT); toastT = setTimeout(() => $('toast').textContent = '', 5000); }
+
+// ---- rajzolás ----
+const noise = (() => { const r = []; let s = 7; for (let i = 0; i < 46; i++) { const n = () => (s = s * 16807 % 2147483647) / 2147483647; r.push([n(), n(), .07 + n() * .13, n() * 3, n()]); } return r; })();
+function paint(g, l, S) {
+  const w = l.w * S, h = l.h * S, k = Math.max(2, l.scale * S);
+  g.beginPath();
+  if (l.shape === 'ellipse') g.ellipse(0, 0, w / 2, h / 2, 0, 0, 7);
+  else if (l.shape === 'star') for (let i = 0; i < 10; i++) { const r = i % 2 ? .4 : 1, a = (i * 36 - 90) * R; g.lineTo(Math.cos(a) * r * w / 2, Math.sin(a) * r * h / 2); }
+  else if (l.shape === 'tri') { g.moveTo(0, -h / 2); g.lineTo(w / 2, h / 2); g.lineTo(-w / 2, h / 2); }
+  else if (l.shape === 'round') { const r = Math.min(w, h) * .22, a = w / 2, b = h / 2; g.moveTo(-a + r, -b); g.arcTo(a, -b, a, b, r); g.arcTo(a, b, -a, b, r); g.arcTo(-a, b, -a, -b, r); g.arcTo(-a, -b, a, -b, r); }
+  else g.rect(-w / 2, -h / 2, w, h);
+  g.closePath();
+  if (l.fill === 'grad') { const q = g.createLinearGradient(0, -h / 2, 0, h / 2); q.addColorStop(0, l.c1); q.addColorStop(1, l.c2); g.fillStyle = q; g.fill(); return; }
+  g.fillStyle = l.fill === 'solid' ? l.c1 : l.c2; g.fill(); if (l.fill === 'solid') return;
+  g.save(); g.clip(); g.fillStyle = l.c1;
+  const x0 = -w / 2, y0 = -h / 2;
+  if (l.fill === 'stripes') for (let x = x0; x < w / 2; x += k * 2) g.fillRect(x, y0, k, h);
+  if (l.fill === 'checker') for (let j = 0, y = y0; y < h / 2; y += k, j++) for (let i = j % 2, x = x0 + i * k; x < w / 2; x += k * 2) g.fillRect(x, y, k, k);
+  if (l.fill === 'dots') for (let j = 0, y = y0 + k / 2; y < h / 2 + k; y += k, j++) for (let x = x0 + (j % 2) * k / 2 + k / 4; x < w / 2 + k; x += k) { g.beginPath(); g.arc(x, y, k * .27, 0, 7); g.fill(); }
+  if (l.fill === 'camo') { const T = k * 8; for (let ty = y0; ty < h / 2; ty += T) for (let tx = x0; tx < w / 2; tx += T) for (const [a, b, r, t, e] of noise) for (const ox of [-T, 0, T]) for (const oy of [-T, 0, T]) { const X = tx + a * T + ox, Y = ty + b * T + oy; if (X < tx - r * T * 1.5 || Y < ty - r * T * 1.5 || X > tx + T * (1 + r * 1.5) || Y > ty + T * (1 + r * 1.5)) continue; g.fillStyle = e > .55 ? l.c1 : e > .25 ? l.c2 : l.c3 || '#14151c'; g.beginPath(); g.ellipse(X, Y, r * T, r * T * .5, t, 0, 7); g.fill(); } }
+  g.restore();
+}
+const mctx = mk(1, 1).getContext('2d');
+const fontOf = (l, px) => `${l.font === 'Oswald' ? 700 : l.font === 'Archivo' ? 800 : 400} ${px}px "${l.font}", sans-serif`;
+function box(l) {
+  if (l.kind === 'text') { mctx.font = fontOf(l, 100); const w = Math.max(...l.text.split('\n').map(t => mctx.measureText(t).width)) / 100 * l.size; return [Math.max(w, .02), l.size * 1.15 * (1 + Math.abs(l.arc) / 200)]; }
+  if (l.kind === 'draw') return [1, item().h / item().w];
+  return [l.w, l.h];
+}
+function drawLayer(g, l, S, H) {
+  g.save();
+  if (l.kind === 'draw') {
+    const c = mk(S, H), x = c.getContext('2d'); x.lineCap = x.lineJoin = 'round';
+    for (const s of l.strokes) { x.globalCompositeOperation = s.e ? 'destination-out' : 'source-over'; x.strokeStyle = s.c; x.lineWidth = s.w * S; x.beginPath(); s.p.forEach((v, i) => i % 2 || x.lineTo(v * S, s.p[i + 1] * S)); if (s.p.length === 2) x.lineTo(s.p[0] * S + .01, s.p[1] * S); x.stroke(); }
+    g.globalAlpha = l.op; g.globalCompositeOperation = l.blend; g.drawImage(c, 0, 0); g.restore(); return;
+  }
+  g.globalAlpha = l.op; g.globalCompositeOperation = l.blend;
+  g.translate(l.x * S, l.y * S); g.rotate(l.rot * R); if (l.flip) g.scale(-1, 1);
+  if (l.kind === 'shape') paint(g, l, S);
+  if (l.kind === 'image') { const p = pic(l.asset, l.key); if (p) g.drawImage(p, -l.w * S / 2, -l.h * S / 2, l.w * S, l.h * S); }
+  if (l.kind === 'text') {
+    const px = l.size * S; g.font = fontOf(l, px); g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = l.outW * px * 2; g.strokeStyle = l.out; g.fillStyle = l.color;
+    const put = (t, x, y) => { if (l.outW) g.strokeText(t, x, y); g.fillText(t, x, y); };
+    if (!l.arc) { g.textAlign = 'center'; put(l.text, 0, 0); }
+    else {
+      const ch = [...l.text], ws = ch.map(c => g.measureText(c).width), tot = ws.reduce((a, b) => a + b, 0) || 1, ang = l.arc / 100 * Math.PI, rad = tot / ang; let a = -ang / 2;
+      g.textAlign = 'center';
+      ch.forEach((c, i) => { const m = a + ws[i] / tot * ang / 2; g.save(); g.translate(Math.sin(m) * rad, rad - Math.cos(m) * rad); g.rotate(m); put(c, 0, 0); g.restore(); a += ws[i] / tot * ang; });
+    }
+  }
+  g.restore();
+}
+function compose(it, S) {
+  const H = Math.round(S * it.h / it.w), c = mk(S, H), g = c.getContext('2d', { willReadFrequently: true }), base = it.asset && pic(it.asset);
+  g.imageSmoothingQuality = 'high';
+  g.fillStyle = it.color; g.fillRect(0, 0, S, H);
+  if (base) {
+    g.drawImage(base, 0, 0, S, H);
+    if (it.bright) { g.globalCompositeOperation = it.bright > 0 ? 'screen' : 'multiply'; const v = Math.round(it.bright > 0 ? it.bright * 2.55 : 255 + it.bright * 2.55); g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(0, 0, S, H); }
+    if (it.tintAmt) { g.globalCompositeOperation = 'color'; g.globalAlpha = it.tintAmt / 100; g.fillStyle = it.tint; g.fillRect(0, 0, S, H); }
+    g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+  }
+  for (const l of it.layers) if (!l.hide) drawLayer(g, l, S, H);
+  return c;
+}
+function pixels(it) {
+  const c = compose(it, it.w), d = c.getContext('2d').getImageData(0, 0, it.w, it.h).data, a = it.alpha && pic(it.alpha);
+  if (a) {
+    const m = mk(it.w, it.h), x = m.getContext('2d'); x.drawImage(a, 0, 0, it.w, it.h); const q = x.getImageData(0, 0, it.w, it.h).data;
+    let o = null;
+    if (it.cover) { const k = mk(it.w, it.h), y = k.getContext('2d'); for (const l of it.layers) if (!l.hide) drawLayer(y, { ...l, blend: 'source-over' }, it.w, it.h); o = y.getImageData(0, 0, it.w, it.h).data; }
+    for (let i = 0; i < d.length; i += 4) d[i + 3] = o ? Math.max(q[i], o[i + 3]) : q[i];
+  }
+  return d;
+}
+
+const cv = $('cv'), cx = cv.getContext('2d'); let comp = null, geo = {};
+function fitGeo() {
+  const it = item(), W = cv.clientWidth, H = cv.clientHeight, pad = W < 600 ? [14, 34, 58] : [40, 44, 74], s = Math.min((W - pad[0] * 2) / it.w, (H - pad[1] - pad[2]) / it.h) * view.z;
+  const w = it.w * s, h = it.h * s; geo = { w, h, x: (W - w) / 2 + view.x, y: pad[1] + (H - pad[1] - pad[2] - h) / 2 + view.y };
+}
+function draw() {
+  requestAnimationFrame(draw); if (!dirty) return; dirty = false;
+  const dpr = Math.min(devicePixelRatio || 1, 2), W = cv.clientWidth, H = cv.clientHeight; if (!W) return;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  fitGeo(); const it = item(), g = cx; comp = compose(it, Math.min(1024, it.w));
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  g.strokeStyle = '#ffffff22'; g.lineWidth = 1; g.beginPath(); for (let x = W / 2 % 32; x < W; x += 32) { g.moveTo(x, 0); g.lineTo(x, H); } for (let y = H / 2 % 32; y < H; y += 32) { g.moveTo(0, y); g.lineTo(W, y); } g.stroke();
+  g.fillStyle = '#0003'; g.fillRect(geo.x + 6, geo.y + 8, geo.w, geo.h); g.drawImage(comp, geo.x, geo.y, geo.w, geo.h);
+  if (guide) {
+    g.save(); g.translate(geo.x, geo.y); g.setLineDash([7, 6]); g.lineWidth = 1.25; const u = geo.w, v = geo.h;
+    const both = f => { g.strokeStyle = '#0009'; f(); g.lineDashOffset = 6; g.strokeStyle = '#fffc'; f(); g.lineDashOffset = 0; };
+    both(() => { g.beginPath(); g.moveTo(u / 2, 0); g.lineTo(u / 2, v); g.moveTo(0, v / 2); g.lineTo(u, v / 2); g.stroke(); });
+    g.restore();
+  }
+  const l = layer();
+  if (l && l.kind !== 'draw' && tool === 'move') {
+    const [w, h] = box(l).map(n => n * geo.w); g.save(); g.translate(geo.x + l.x * geo.w, geo.y + l.y * geo.w); g.rotate(l.rot * R);
+    g.lineWidth = 4; g.strokeStyle = '#14151c'; g.strokeRect(-w / 2, -h / 2, w, h); g.lineWidth = 2; g.strokeStyle = '#ff5a36'; g.strokeRect(-w / 2, -h / 2, w, h);
+    g.beginPath(); g.moveTo(0, -h / 2); g.lineTo(0, -h / 2 - 26); g.stroke();
+    for (const [x, y, r] of [[w / 2, h / 2, 8], [0, -h / 2 - 26, 8]]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = '#ff5a36'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#fff'; g.stroke(); } g.restore();
+  }
+}
+
+// ---- egér és érintés ----
+const pts = new Map(); let act = null;
+const pos = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }, tex = ([x, y]) => [(x - geo.x) / geo.w, (y - geo.y) / geo.w];
+const local = (l, [x, y]) => { const dx = x - l.x, dy = y - l.y, a = -l.rot * R; return [dx * Math.cos(a) - dy * Math.sin(a), dx * Math.sin(a) + dy * Math.cos(a)]; };
+cv.onpointerdown = e => {
+  cv.focus({ preventScroll: true }); cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, pos(e)); const p = pos(e), t = tex(p);
+  if (pts.size === 2) { if (act?.stroke) act.stroke.p.length = 2; const [a, b] = [...pts.values()]; act = { k: 'pinch', d: Math.hypot(a[0] - b[0], a[1] - b[1]), m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], v: { ...view } }; return; }
+  if (tool !== 'move') {
+    let l = layer(); if (!l || l.kind !== 'draw') { l = item().layers.findLast?.(x => x.kind === 'draw' && !x.hide); if (!l) { if (tool === 'erase') return toast('A radír az ecsettel rajzolt vonalakat törli.'); l = L('draw', { strokes: [] }); item().layers.push(l); } sel = l.id; }
+    const s = { c: brush.c, w: brush.w, e: tool === 'erase' ? 1 : 0, p: t.map(n => +n.toFixed(4)) }; l.strokes.push(s); act = { k: 'stroke', stroke: s }; dirty = true; return;
+  }
+  const l = layer(), near = (x, y) => Math.hypot(x, y) < 22;
+  if (l && l.kind !== 'draw') {
+    const [w, h] = box(l), q = local(l, t), g = geo.w;
+    if (near((q[0] - w / 2) * g, (q[1] - h / 2) * g)) return void (act = { k: 'size', l, o: clone(l), d: Math.hypot(...q) });
+    if (near(q[0] * g, (q[1] + h / 2) * g + 26)) return void (act = { k: 'rot', l });
+  }
+  const hit = [...item().layers].reverse().find(l => { if (l.hide || l.kind === 'draw') return false; const [w, h] = box(l), q = local(l, t), m = 8 / geo.w; return Math.abs(q[0]) < w / 2 + m && Math.abs(q[1]) < h / 2 + m; });
+  const keep = l && l.kind !== 'draw' && hit && (() => { const [w, h] = box(l), q = local(l, t); return Math.abs(q[0]) < w / 2 && Math.abs(q[1]) < h / 2; })();
+  const use = keep ? l : hit;
+  if (use) { if (use.id !== sel) { sel = use.id; ui(); } act = { k: 'move', l: use, t, x: use.x, y: use.y }; }
+  else { if (sel) { sel = ''; ui(); } act = { k: 'pan', p, v: { ...view } }; }
+};
+cv.onpointermove = e => {
+  if (!pts.has(e.pointerId)) return; const p = pos(e), t = tex(p); pts.set(e.pointerId, p); if (!act) return; const l = act.l;
+  if (act.k === 'pinch' && pts.size === 2) { const [a, b] = [...pts.values()]; zoom(act.v.z * Math.hypot(a[0] - b[0], a[1] - b[1]) / act.d, act.m, act.v, [(a[0] + b[0]) / 2 - act.m[0], (a[1] + b[1]) / 2 - act.m[1]]); }
+  if (act.k === 'stroke') act.stroke.p.push(...t.map(n => +n.toFixed(4)));
+  if (act.k === 'move') { l.x = act.x + t[0] - act.t[0]; l.y = act.y + t[1] - act.t[1]; for (const c of [.25, .5, .75]) if (Math.abs(l.x - c) * geo.w < 5) l.x = c; }
+  if (act.k === 'pan') { view.x = act.v.x + p[0] - act.p[0]; view.y = act.v.y + p[1] - act.p[1]; }
+  if (act.k === 'size') { const k = Math.max(.02, Math.hypot(...local(l, t)) / act.d); for (const n of l.kind === 'text' ? ['size'] : ['w', 'h']) l[n] = Math.min(4, Math.max(.01, act.o[n] * k)); }
+  if (act.k === 'rot') { let a = Math.atan2(t[1] - l.y, t[0] - l.x) / R + 90; if (a > 180) a -= 360; for (const s of [-180, -90, 0, 90, 180]) if (Math.abs(a - s) < 4) a = s; l.rot = Math.round(a); }
+  dirty = true;
+};
+cv.onpointerup = cv.onpointercancel = e => { pts.delete(e.pointerId); if (act && !pts.size) { if (act.k !== 'pan' && act.k !== 'pinch') { commit(); ui(); } act = null; } };
+function zoom(z, [mx, my], from = view, d = [0, 0]) { z = Math.min(12, Math.max(.5, z)); const W = cv.clientWidth, H = cv.clientHeight, small = W < 600, cX = W / 2, cY = (small ? 34 : 44) + (H - (small ? 92 : 118)) / 2, k = z / from.z; view = { z, x: mx - cX - (mx - cX - from.x) * k + d[0], y: my - cY - (my - cY - from.y) * k + d[1] }; dirty = true; }
+cv.addEventListener('wheel', e => { e.preventDefault(); zoom(view.z * Math.exp(-e.deltaY * .0015), pos(e), { ...view }); }, { passive: false });
+addEventListener('keydown', e => {
+  if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || document.querySelector('dialog[open]')) return;
+  const l = layer(), c = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+  if (c && k === 'z') { e.preventDefault(); go(e.shiftKey ? 1 : -1); } else if (c && k === 'y') { e.preventDefault(); go(1); }
+  else if (l && c && k === 'd') { e.preventDefault(); dup(false); } else if (l && (k === 'delete' || k === 'backspace')) { e.preventDefault(); del(); }
+  else if (l && l.kind !== 'draw' && k.startsWith('arrow') && e.target === cv) { e.preventDefault(); const s = e.shiftKey ? .02 : .002; if (k === 'arrowleft') l.x -= s; if (k === 'arrowright') l.x += s; if (k === 'arrowup') l.y -= s; if (k === 'arrowdown') l.y += s; dirty = true; commit(); }
+});
+
+// ---- panelek ----
+const opts = (o, v) => Object.entries(o).map(([k, t]) => `<option value="${esc(k)}"${k === String(v) ? ' selected' : ''}>${esc(t)}</option>`).join('');
+const F = {
+  text: (t, k, v) => `<label class="f">${t}<input type="text" id="f-${k}" data-k="${k}" value="${esc(v)}"></label>`,
+  num: (t, k, v, a, b) => `<label class="f">${t}<input type="number" id="f-${k}" data-k="${k}" min="${a}" max="${b}" value="${v}"></label>`,
+  range: (t, k, v, a, b, s) => `<label class="f">${t}<input type="range" id="f-${k}" data-k="${k}" min="${a}" max="${b}" step="${s}" value="${v}"></label>`,
+  color: (t, k, v) => `<label class="f">${t}<input type="color" id="f-${k}" data-k="${k}" value="${esc(v)}"></label>`,
+  pick: (t, k, v, o) => `<label class="f">${t}<select id="f-${k}" data-k="${k}">${opts(o, v)}</select></label>`,
+  check: (t, k, v) => `<label class="c"><input type="checkbox" id="f-${k}" data-k="${k}"${v ? ' checked' : ''}>${t}</label>`,
+};
+let target = null;
+function props() {
+  const it = item(), l = layer(); let h = '';
+  if (tool !== 'move') { target = brush; h = `<h2>${tool === 'draw' ? 'Ecset' : 'Radír'}</h2>` + (tool === 'draw' ? F.color('Szín', 'c', brush.c) : '') + F.range('Vastagság', 'w', brush.w, .002, .15, .002) + '<p class="hint">Rajzolj közvetlenül a ruhára. A Mozgat gombbal lépsz ki.</p>'; }
+  else if (l) {
+    target = l; h = `<h2>${esc(label(l))}</h2>`;
+    if (l.kind === 'text') h += F.text('Felirat', 'text', l.text) + F.pick('Betűtípus', 'font', l.font, FONTS) + F.color('Szín', 'color', l.color) + F.range('Méret', 'size', l.size, .01, .6, .002) + F.range('Körvonal', 'outW', l.outW, 0, .25, .01) + F.color('Körvonal színe', 'out', l.out) + F.range('Ívesség', 'arc', l.arc, -150, 150, 5);
+    if (l.kind === 'shape') h += F.pick('Forma', 'shape', l.shape, SHAPES) + F.pick('Kitöltés', 'fill', l.fill, FILLS) + F.color('1. szín', 'c1', l.c1) + (l.fill !== 'solid' ? F.color('2. szín', 'c2', l.c2) : '') + (l.fill === 'camo' ? F.color('3. szín', 'c3', l.c3 || '#14151c') : '') + (/solid|grad/.test(l.fill) ? '' : F.range('Minta mérete', 'scale', l.scale, .008, .25, .002));
+    if (l.kind === 'image') h += F.check('Fehér háttér eltüntetése', 'key', l.key);
+    if (l.kind === 'image' || l.kind === 'shape') h += F.range('Szélesség', 'w', l.w, .01, 2, .005) + F.range('Magasság', 'h', l.h, .01, 2, .005);
+    if (l.kind !== 'draw') h += F.range('Forgatás', 'rot', l.rot, -180, 180, 1);
+    h += F.range('Fedettség', 'op', l.op, 0, 1, .01) + F.pick('Keverés', 'blend', l.blend, BLEND);
+    h += '<div class="btns">' + (l.kind !== 'draw' ? '<button data-a="flip">Tükrözés</button><button data-a="mirror">Tükörmásolat</button><button data-a="dup">Másolat</button><button data-a="full">Teljes felület</button>' : '') + '<button data-a="del">Törlés</button></div>';
+  } else {
+    target = it; h = '<h2>A ruha adatai</h2>' + F.text('Név', 'name', it.name) + F.pick('Karakter', 'gender', it.gender, { m: 'Férfi', f: 'Női' }) + F.pick('Ruhadarab', 'type', it.type, TYPES) + F.num('Sorszám', 'num', it.num, 0, 999) + F.pick('Színváltozat', 'letter', it.letter, Object.fromEntries([...Array(26)].map((_, i) => [i, String.fromCharCode(97 + i)]))) + (Core.isProp(it.type) ? '' : F.pick('Bőrszín-jel', 'suffix', it.suffix, { uni: 'uni (mindenkinek)', whi: 'whi', bla: 'bla', chi: 'chi', lat: 'lat', ara: 'ara', bal: 'bal', jam: 'jam', kor: 'kor', ita: 'ita', pak: 'pak' })) + F.text('Gyűjtemény', 'coll', it.coll) + `<div class="file"><code id="fn">${esc(Core.fileName(it))}</code></div><p class="hint">Alapjátékos ruhánál a gyűjtemény üres. DLC-nél például mp_m_beach. A /ruhainfo parancs pontosan kiírja.</p><h2>Anyag</h2>`;
+    h += it.asset ? F.color('Átszínezés', 'tint', it.tint) + F.range('Erőssége', 'tintAmt', it.tintAmt, 0, 100, 1) + F.range('Fényerő', 'bright', it.bright, -90, 90, 1) : F.color('Szín', 'color', it.color);
+    if (it.alpha) h += F.check('A minta az átlátszó részeken is látsszon', 'cover', it.cover);
+    h += F.pick('Méret', 'size', it.w + 'x' + it.h, { [it.w + 'x' + it.h]: `${it.w} × ${it.h}`, '512x512': '512 × 512', '1024x1024': '1024 × 1024', '2048x2048': '2048 × 2048' }) + '<div class="btns"><button data-a="base">Alap cseréje (YTD, kép)</button><button data-a="delitem">Ruha törlése</button></div>';
+  }
+  $('props').innerHTML = h;
+}
+function ui() {
+  const it = item(); cur = it.id;
+  $('items').innerHTML = P.items.map(i => `<div class="row${i.id === cur ? ' sel' : ''}"><button class="nm" data-i="${i.id}">${esc(i.name)}<small>${esc(Core.texName(i))}</small></button></div>`).join('');
+  $('layers').innerHTML = [...it.layers].reverse().map(l => `<div class="row${l.id === sel ? ' sel' : ''}"><button class="nm" data-l="${l.id}">${esc(label(l))}</button><button data-up="${l.id}" aria-label="Feljebb">↑</button><button data-dn="${l.id}" aria-label="Lejjebb">↓</button><button data-hide="${l.id}">${l.hide ? 'Mutat' : 'Rejt'}</button></div>`).join('') || '<p class="hint">Még nincs réteg. Adj hozzá képet, feliratot vagy mintát.</p>';
+  $('note').textContent = it.sample ? 'Mintaterv, a Ruhák alatt nyisd meg a sajátod.' : it.asset ? '' : 'Üres alap, a szabás az eredeti YTD-vel látszik.';
+  for (const t of ['move', 'draw', 'erase']) $('t-' + t).classList.toggle('on', tool === t); $('t-guide').classList.toggle('on', guide);
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === document.body.dataset.tab));
+  props(); btns(); dirty = true;
+}
+const tab = t => { document.body.dataset.tab = t; ui(); };
+$('props').oninput = e => {
+  const el = e.target, k = el.dataset.k; if (!k) return; let v = el.type === 'checkbox' ? el.checked : el.type === 'range' || k === 'letter' ? +el.value : el.value;
+  if (k === 'num') v = Math.min(999, Math.max(0, parseInt(v) || 0));
+  if (k === 'coll') v = v.toLowerCase().replace(/[^a-z0-9_]/g, '');
+  if (target === item() && k === 'size') { const [w, h] = v.split('x').map(Number); target.w = w; target.h = h; } else target[k] = v;
+  if (target === item() && $('fn')) $('fn').textContent = Core.fileName(target);
+  if (k === 'font') document.fonts.load(fontOf(target, 40), 'ÁŰőa').then(() => dirty = true); dirty = true;
+};
+$('props').onchange = () => { if (target !== brush) commit(); ui(); };
+function dup(mirror) { const l = layer(), n = clone(l); n.id = uid(); if (mirror) { n.x = 1 - l.x; n.flip = !l.flip; n.rot = -l.rot; } else { n.x += .04; n.y += .04; } item().layers.push(n); sel = n.id; commit(); ui(); }
+function del() { item().layers = item().layers.filter(l => l.id !== sel); sel = ''; commit(); ui(); }
+$('props').onclick = e => {
+  const a = e.target.dataset.a, l = layer(), it = item(); if (!a) return;
+  if (a === 'flip') l.flip = !l.flip; if (a === 'dup') return dup(false); if (a === 'mirror') return dup(true); if (a === 'del') return del();
+  if (a === 'full') { const r = it.h / it.w; l.x = .5; l.y = r / 2; l.rot = 0; if (l.kind === 'text') l.size *= .95 / box(l)[0]; else if (l.kind === 'image') { const q = l.h / l.w, k = Math.max(1, r / q); l.w = k; l.h = k * q; } else { l.w = 1; l.h = r; } }
+  if (a === 'base') return choose(false, f => openBase(f, it));
+  if (a === 'delitem') { P.items = P.items.filter(i => i !== it); if (!P.items.length) P.items.push(newItem()); cur = P.items[0].id; toast('Ruha törölve. A Vissza gombbal visszahozhatod.'); }
+  commit(); ui();
+};
+$('items').onclick = e => { const b = e.target.closest('[data-i]'); if (!b) return; cur = b.dataset.i; sel = ''; view = { z: 1, x: 0, y: 0 }; save(); ui(); };
+$('layers').onclick = e => {
+  const d = e.target.closest('button')?.dataset, a = item().layers; if (!d) return;
+  if (d.l) { sel = sel === d.l ? '' : d.l; if (sel && innerWidth <= 940) return tab('props'); return ui(); }
+  const i = a.findIndex(l => l.id === (d.up || d.dn || d.hide)); if (d.hide) a[i].hide = !a[i].hide;
+  const j = d.up ? i + 1 : d.dn ? i - 1 : i; if (j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; commit(); ui();
+};
+document.querySelector('nav').onclick = e => e.target.dataset.tab && tab(e.target.dataset.tab);
+const setTool = t => { tool = t; if (t !== 'move' && innerWidth <= 940) document.body.dataset.tab = 'props'; ui(); };
+$('t-move').onclick = () => setTool('move'); $('t-draw').onclick = () => setTool('draw'); $('t-erase').onclick = () => setTool('erase');
+$('t-guide').onclick = () => { guide = !guide; ui(); }; $('t-fit').onclick = () => { view = { z: 1, x: 0, y: 0 }; dirty = true; };
+$('undo').onclick = () => go(-1); $('redo').onclick = () => go(1);
+const add = l => { tool = 'move'; item().layers.push(l); sel = l.id; if (innerWidth <= 940) document.body.dataset.tab = 'props'; commit(); ui(); };
+const mid = () => ({ x: Math.min(1, Math.max(0, (cv.clientWidth / 2 - geo.x) / geo.w)), y: Math.min(item().h / item().w, Math.max(0, (cv.clientHeight / 2 - geo.y) / geo.w)) });
+$('a-text').onclick = () => add(L('text', { text: 'FELIRAT', font: 'Anton', color: '#ffffff', size: .1, out: '#14151c', outW: .06, arc: 0, ...mid() }));
+$('a-shape').onclick = () => add(L('shape', { shape: 'star', fill: 'solid', c1: '#ff5a36', c2: '#ffffff', scale: .04, w: .2, h: .2, ...mid() }));
+$('a-pat').onclick = () => { const r = item().h / item().w; add(L('shape', { name: 'Minta', shape: 'rect', fill: 'camo', c1: '#4a5240', c2: '#7c8064', c3: '#23261f', scale: .05, w: 1, h: r, x: .5, y: r / 2, blend: item().asset ? 'multiply' : 'source-over' })); };
+
+// ---- fájlok ----
+let onFile; function choose(multi, f, accept = '') { const i = $('file'); i.multiple = multi; i.accept = accept; i.value = ''; onFile = f; i.click(); }
+$('file').onchange = async e => { for (const f of [...e.target.files]) try { await onFile(f); } catch (x) { toast(f.name + ': ' + x.message); } };
+const dataURL = f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(Error('A fájl nem olvasható.')); r.readAsDataURL(f); });
+async function asset(src) { const id = uid(), i = await loadImg(src); P.assets[id] = src; img[id] = { i, k: null }; return id; }
+function bc7(t) {
+  const c = mk(t.w, t.h), g = c.getContext('webgl', { preserveDrawingBuffer: true, premultipliedAlpha: false }), x = g?.getExtension('EXT_texture_compression_bptc');
+  if (!x) throw Error('Ez a textúra BC7 tömörítésű, amit ez az eszköz nem tud kibontani. Nyisd meg számítógépen Chrome-ban vagy Edge-ben.');
+  const sh = (k, s) => { const o = g.createShader(k); g.shaderSource(o, s); g.compileShader(o); return o; }, pr = g.createProgram();
+  g.attachShader(pr, sh(g.VERTEX_SHADER, 'attribute vec2 p;varying vec2 v;void main(){v=p*.5+.5;gl_Position=vec4(p,0,1);}')); g.attachShader(pr, sh(g.FRAGMENT_SHADER, 'precision highp float;varying vec2 v;uniform sampler2D t;void main(){gl_FragColor=texture2D(t,v);}')); g.linkProgram(pr); g.useProgram(pr);
+  g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW); g.enableVertexAttribArray(0); g.bindAttribLocation(pr, 0, 'p'); g.linkProgram(pr); g.useProgram(pr); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0);
+  g.bindTexture(g.TEXTURE_2D, g.createTexture()); g.compressedTexImage2D(g.TEXTURE_2D, 0, x.COMPRESSED_RGBA_BPTC_UNORM_EXT, t.w, t.h, 0, t.data.subarray(0, Math.ceil(t.w / 4) * Math.ceil(t.h / 4) * 16));
+  for (const k of [g.TEXTURE_MIN_FILTER, g.TEXTURE_MAG_FILTER]) g.texParameteri(g.TEXTURE_2D, k, g.NEAREST); for (const k of [g.TEXTURE_WRAP_S, g.TEXTURE_WRAP_T]) g.texParameteri(g.TEXTURE_2D, k, g.CLAMP_TO_EDGE);
+  g.viewport(0, 0, t.w, t.h); g.drawArrays(g.TRIANGLES, 0, 3); const o = new Uint8Array(t.w * t.h * 4); g.readPixels(0, 0, t.w, t.h, g.RGBA, g.UNSIGNED_BYTE, o); return new Uint8ClampedArray(o.buffer);
+}
+// Az alap színe és átlátszósága külön képben marad, így az eredeti alfa pontosan megmarad.
+async function setBase(it, px, w, h) {
+  let has = false; const rgb = new ImageData(w, h), al = new ImageData(w, h);
+  for (let i = 0; i < px.length; i += 4) { rgb.data[i] = px[i]; rgb.data[i + 1] = px[i + 1]; rgb.data[i + 2] = px[i + 2]; rgb.data[i + 3] = 255; al.data[i] = al.data[i + 1] = al.data[i + 2] = px[i + 3]; al.data[i + 3] = 255; if (px[i + 3] < 255) has = true; }
+  const url = d => { const c = mk(w, h); c.getContext('2d').putImageData(d, 0, 0); return c.toDataURL('image/png'); };
+  it.asset = await asset(url(rgb)); it.alpha = has ? await asset(url(al)) : ''; it.w = w; it.h = h; delete it.sample;
+}
+const pow = n => Math.min(2048, Math.max(64, 2 ** Math.round(Math.log2(n))));
+async function openBase(f, into) {
+  const it = into ? clone(into) : newItem({ name: f.name.replace(/\.[^.]+$/, '').replace(/^.*\^/, '') });
+  if (/\.ytd$/i.test(f.name) || !/^image\//.test(f.type)) {
+    const all = await Core.parseYtd(new Uint8Array(await f.arrayBuffer())), t = all.find(t => /_diff_/i.test(t.name)) || all[0], px = Core.decode(t) || (t.format === Core.FMT.BC7 ? bc7(t) : null);
+    if (!px) throw Error('Ezt a textúraformátumot a program nem ismeri.');
+    await setBase(it, px, t.w, t.h); const n = Core.parseName(f.name); Object.assign(it, n.type ? n : { ...Core.parseName(t.name), ...n }); it.orig = { name: t.name, rest: Core.texName(it), usage: t.usage, unk32: t.unk32, extra: t.extra };
+    if (!n.gender) toast('Megnyitva. A fájlnévben nincs benne a karakter neme és a gyűjtemény, ezeket állítsd be.');
+  } else {
+    const i = await loadImg(await dataURL(f)), w = pow(i.naturalWidth), h = pow(i.naturalHeight), c = mk(w, h), g = c.getContext('2d'); g.drawImage(i, 0, 0, w, h);
+    await setBase(it, g.getImageData(0, 0, w, h).data, w, h); Object.assign(it, Core.parseName(f.name));
+  }
+  if (into) P.items[P.items.findIndex(i => i.id === into.id)] = it; else { if (P.items.length === 1 && P.items[0].sample && hi < 1) P.items = []; P.items.push(it); cur = it.id; }
+  sel = ''; view = { z: 1, x: 0, y: 0 }; commit(); if (innerWidth <= 940) document.body.dataset.tab = 'props'; ui();
+}
+async function addImage(f) {
+  const i0 = await loadImg(await dataURL(f)), k = Math.min(1, 2048 / Math.max(i0.naturalWidth || 512, i0.naturalHeight || 512)), c = mk(Math.max(1, Math.round((i0.naturalWidth || 512) * k)), Math.max(1, Math.round((i0.naturalHeight || 512) * k)));
+  c.getContext('2d').drawImage(i0, 0, 0, c.width, c.height); const id = await asset(c.toDataURL('image/png'));
+  add(L('image', { asset: id, name: f.name.replace(/\.[^.]+$/, ''), key: false, w: .3, h: .3 * c.height / c.width, ...mid() }));
+}
+$('i-open').onclick = () => choose(true, f => openBase(f)); $('a-img').onclick = () => choose(true, addImage, 'image/*');
+$('i-new').onclick = () => { const i = newItem(); P.items.push(i); cur = i.id; sel = ''; commit(); if (innerWidth <= 940) document.body.dataset.tab = 'props'; ui(); };
+$('i-var').onclick = () => { const o = item(), n = clone(o), used = P.items.filter(i => i.gender === o.gender && i.type === o.type && i.num === o.num && i.coll === o.coll).map(i => i.letter); n.id = uid(); n.letter = [...Array(26).keys()].find(l => l > o.letter && !used.includes(l)) ?? o.letter; n.name = `${o.name.replace(/ \([a-z]\)$/, '')} (${String.fromCharCode(97 + n.letter)})`; n.layers.forEach(l => l.id = uid()); delete n.sample; P.items.push(n); cur = n.id; sel = ''; commit(); ui(); toast('Színváltozat kész. Az Anyagnál színezd át.'); };
+$('stage').ondragover = e => e.preventDefault(); $('stage').ondrop = async e => { e.preventDefault(); for (const f of [...e.dataTransfer.files]) try { await (/\.ytd$/i.test(f.name) ? openBase(f) : addImage(f)); } catch (x) { toast(x.message); } };
+
+let dl = null; globalThis.claude?.use?.('downloads').then(d => dl = d).catch(() => {});
+async function give(name, blob) {
+  if (globalThis.claude?.use) {
+    dl ||= await globalThis.claude.use('downloads'); if (!dl) throw Error('Itt nem engedélyezett a letöltés. Nyisd meg az oldalt a claude.ai-on böngészőben.');
+    try { await dl.save({ filename: name, data: blob }); } catch (e) { throw Error(e.code === 'declined' ? 'A letöltést elutasítottad.' : e.code === 'rate_limited' ? 'Várj egy kicsit, majd próbáld újra.' : 'A letöltés itt nem sikerült. Nyisd meg az oldalt számítógépen, böngészőben.'); } return;
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+}
+const used = () => { const s = new Set(P.items.flatMap(i => [i.asset, i.alpha, ...i.layers.map(l => l.asset)])); return Object.fromEntries(Object.entries(P.assets).filter(([k]) => s.has(k))); };
+$('p-save').onclick = () => give(packName() + '-projekt.json', new Blob([JSON.stringify({ v: 1, pack: P.pack, items: P.items, assets: used() })])).catch(e => toast(e.message));
+$('p-load').onclick = () => choose(false, async f => {
+  let d; try { d = JSON.parse(await f.text()); } catch { throw Error('Ez nem projektfájl.'); } if (d.v !== 1 || !Array.isArray(d.items) || !d.items.length) throw Error('Ez nem ruhatervező-projekt.');
+  const n = { pack: String(d.pack || 'sajat_ruhak'), items: d.items, assets: d.assets || {} }; await ready(n); P = n; cur = P.items[0].id; sel = ''; hist = []; hi = -1; commit(); ui(); toast('Projekt betöltve.');
+}, '.json,application/json');
+
+// ---- exportálás ----
+const packName = () => (P.pack || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '') || 'sajat_ruhak';
+const lq = s => '"' + String(s).replace(/[\\"]/g, '\\$&').replace(/[\r\n]+/g, ' ') + '"';
+const MAN = `fx_version 'cerulean'\ngame 'gta5'\n\nname 'Saját ruhák'\ndescription 'A FiveM ruhatervezővel készült'\nversion '1.0.0'\n\nclient_scripts {\n    'ruhak.lua',\n    'client.lua'\n}\n`;
+const luaList = a => 'RUHAK = {\n' + a.map(i => `    { nev = ${lq(i.name)}, nem = "${i.gender}", hely = ${Core.KEYS[i.type]}, kieg = ${Core.isProp(i.type)}, gyujtemeny = ${lq(i.coll)}, szam = ${i.num}, textura = ${i.letter} },\n`).join('') + '}\n';
+const readme = (n, a) => `TELEPÍTÉS\r\n1. Másold a(z) "${n}" mappát a szerver resources mappájába.\r\n2. Írd a server.cfg-be: ensure ${n}\r\n3. Indítsd újra a szervert.\r\n\r\nPARANCSOK A JÁTÉKBAN\r\n/ruhak     a csomag ruhái\r\n/ruha 1    az első felvétele (próba)\r\n/ruhainfo  a viselt ruhák fájlnevei\r\nKikapcsolás: client.lua elején PARANCSOK = false\r\n\r\nFÁJLOK\r\n${a.map(i => i.name + ' -> ' + Core.fileName(i)).join('\r\n')}\r\n`;
+const say = (s, bad) => { $('msg').textContent = s; $('msg').className = bad ? 'bad' : ''; };
+function check() { const seen = {}, bad = []; for (const i of P.items) { const f = Core.fileName(i); if (seen[f]) bad.push(`„${i.name}” és „${seen[f]}” ugyanazt a fájlt cserélné. Adj nekik más sorszámot vagy színváltozatot.`); seen[f] = i.name; } return bad; }
+function xlist() { $('list').innerHTML = P.items.map(i => `<div class="file"><b>${esc(i.name)}</b><br><code>${esc(Core.fileName(i))}</code></div>`).join(''); $('ens').textContent = packName(); const b = check(); say(b[0] || '', true); $('x-go').disabled = !!b.length; }
+$('export').onclick = () => { $('pack').value = P.pack; xlist(); $('d-export').showModal(); }; $('help').onclick = () => $('d-help').showModal();
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
+$('pack').oninput = e => { P.pack = e.target.value; $('ens').textContent = packName(); save(); };
+async function busy(f) { const b = document.querySelectorAll('#d-export .btns button'); b.forEach(x => x.disabled = true); try { await f(); } catch (e) { say(e.message, true); } b.forEach(x => x.disabled = false); $('x-go').disabled = !!check().length; }
+async function pack(items) {
+  const n = items.length ? packName() : 'ruhainfo', files = [[n + '/fxmanifest.lua', MAN], [n + '/ruhak.lua', luaList(items)], [n + '/client.lua', $('lua').textContent.trim() + '\n'], [n + '/OLVASSEL.txt', '\ufeff' + readme(n, items)]];
+  for (const [k, i] of items.entries()) {
+    say(`Készül: ${i.name} (${k + 1}/${items.length})`); await new Promise(r => setTimeout(r, 30));
+    await Promise.all(i.layers.filter(l => l.kind === 'text').map(l => document.fonts.load(fontOf(l, 40), l.text).catch(() => {})));
+    const o = i.orig || {}, rest = Core.texName(i), t = Core.encode(pixels(i), i.w, i.h, { name: o.rest === rest ? o.name : rest, usage: o.usage, unk32: o.unk32, extra: o.extra });
+    files.push([`${n}/stream/${Core.fileName(i)}`, await Core.buildYtd([t])]);
+  }
+  return [n + '.zip', Core.zip(files)];
+}
+$('x-go').onclick = () => busy(async () => { const r = await pack(P.items); await give(...r); say('Kész, a ZIP letöltve.'); });
+$('x-info').onclick = () => busy(async () => { await give(...await pack([])); say('Kész. Indítsd el a szerveren, és írd be a játékban: /ruhainfo'); });
+$('x-png').onclick = () => busy(async () => { const i = item(), c = compose(i, i.w); await give(Core.texName(i) + '.png', await new Promise(r => c.toBlob(r, 'image/png'))); say('Kész, a PNG letöltve.'); });
+
+new ResizeObserver(() => dirty = true).observe($('stage'));
+const fonts = () => Promise.all(Object.keys(FONTS).map(f => document.fonts.load(fontOf({ font: f }, 40), 'ÁŰőa').catch(() => {}))).then(() => dirty = true);
+(async () => {
+  try { const s = await store('readonly', o => o.get('proj')); if (s?.items?.length) { await ready(s); P = { pack: s.pack, items: s.items, assets: s.assets }; cur = s.cur; } } catch {}
+  commit(); ui(); draw(); fonts(); document.documentElement.dataset.ready = 1;
+})();
+}
+</script>
+</body></html>
