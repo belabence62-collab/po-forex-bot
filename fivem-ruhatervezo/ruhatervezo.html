@@ -7,6 +7,7 @@
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#14151c);--ink:light-dark(#14151c,#f2f3f8);--mut:light-dark(#5a5d6e,#a6aabd);--line:light-dark(#dcdde6,#30323f);--soft:light-dark(#f0f1f6,#20222c);--table:light-dark(#2447d8,#15277a);--hot:#ff5a36}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+[hidden]{display:none!important}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Archivo,system-ui,sans-serif;display:grid;grid-template:auto minmax(0,1fr)/272px minmax(0,1fr) 300px;overflow:hidden}
@@ -42,7 +43,7 @@ input[type=range]{width:100%;height:32px;accent-color:var(--hot)}input[type=chec
 dialog{border:0;border-radius:14px;background:var(--bg);color:var(--ink);padding:22px;width:min(620px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto}
 dialog::backdrop{background:#0a0c16b0}dialog section{gap:12px}dialog ol{margin:0;padding-left:22px;display:grid;gap:8px}
 #list{display:grid;gap:5px;max-height:32vh;overflow:auto}
-#msg{min-height:22px;font-weight:600}.bad{color:light-dark(#b3200a,#ff8a70)}
+#msg{white-space:pre-line;overflow-wrap:anywhere;min-height:22px;font-weight:600}.bad{color:light-dark(#b3200a,#ff8a70)}
 #toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:11px 16px;border-radius:10px;max-width:calc(100vw - 32px);z-index:9}
 #toast:empty{display:none}
 nav{display:none}
@@ -65,7 +66,7 @@ header{padding:8px 12px;gap:6px}header button{padding:0 10px}h1{font-size:17px}
 <nav><button data-tab="items">Ruhák</button><button data-tab="layers">Rétegek</button><button data-tab="props">Beállítás</button></nav>
 <aside id="left">
 <section id="s-items"><h2>Ruhák</h2><div id="items" class="add" style="grid-template-columns:1fr"></div>
-<div class="btns"><button id="i-open">YTD vagy kép megnyitása</button><button id="i-new">Üres ruha</button><button id="i-var">Színváltozat</button></div>
+<div class="btns"><button id="i-srv" class="pc" hidden>Ruha a szerverről</button><button id="i-open">YTD vagy kép megnyitása</button><button id="i-new">Üres ruha</button><button id="i-var">Színváltozat</button></div>
 <p class="hint">A munkád ebben a böngészőben magától mentődik.</p>
 <div class="btns"><button id="p-save">Projekt mentése</button><button id="p-load">Projekt betöltése</button></div></section>
 <section id="s-layers"><h2>Rétegek</h2><div class="add"><button id="a-img">Kép</button><button id="a-text">Felirat</button><button id="a-shape">Forma</button><button id="a-pat">Minta</button></div>
@@ -73,8 +74,10 @@ header{padding:8px 12px;gap:6px}header button{padding:0 10px}h1{font-size:17px}
 <aside id="right"><section id="props"></section></aside>
 <dialog id="d-export"><section><div class="head"><h2>Exportálás a szerverre</h2><button data-close>Bezárás</button></div>
 <label class="f">Resource neve<input type="text" id="pack" maxlength="40"></label><div id="list"></div><div id="msg" role="status"></div>
-<div class="btns"><button id="x-go" class="hot">Resource ZIP letöltése</button><button id="x-png">Ez a ruha PNG-ben</button><button id="x-info">Csak a /ruhainfo eszköz</button></div>
+<div id="srv" hidden><div class="head"><b>A szerver mappája</b><button id="s-pick">Tallózás</button></div><input type="text" id="s-path" placeholder="C:\FiveM\server-data" aria-label="A szerver mappája" style="margin-top:6px"></div>
+<div class="btns"><button id="x-inst" class="hot pc" hidden>Telepítés a szerverre</button><button id="x-go" class="hot">Resource ZIP letöltése</button><button id="x-png">Ez a ruha PNG-ben</button><button id="x-info">Csak a /ruhainfo eszköz</button></div>
 <p class="hint">A ZIP tartalma: fxmanifest.lua, client.lua, ruhak.lua és a stream mappa a kész .ytd fájlokkal. Csomagold ki a szerver resources mappájába, majd írd a server.cfg-be: <code>ensure <span id="ens"></span></code></p></section></dialog>
+<dialog id="d-srv"><section><div class="head"><h2>Ruhák a szerverről</h2><button data-close>Bezárás</button></div><input type="text" id="s-q" placeholder="Keresés, például jbib" aria-label="Keresés"><div id="s-list" style="display:grid;gap:5px;max-height:55vh;overflow:auto"></div></section></dialog>
 <dialog id="d-help"><section><div class="head"><h2>Így lesz belőle ruha a játékban</h2><button data-close>Bezárás</button></div>
 <ol><li><b>Válassz ruhát.</b> Az Exportálás ablakból töltsd le a „Csak a /ruhainfo eszköz” ZIP-et, és indítsd el a szervereden. Vedd fel a játékban az átalakítandó ruhát, majd írd be: <code>/ruhainfo</code>. Kiírja a fájl nevét.</li>
 <li><b>Mentsd ki az eredetit.</b> OpenIV-ben vagy CodeWalkerben (Legacy GTA V) keress rá a <code>^</code> utáni részre, például <code>jbib_diff_005_a_uni.ytd</code>. A mappa neve a <code>^</code> előtti rész. Saját, megvett vagy letöltött ruhacsomag .ytd fájlja is jó.</li>
@@ -777,6 +780,23 @@ async function pack(items) {
 $('x-go').onclick = () => busy(async () => { const r = await pack(P.items); await give(...r); say('Kész, a ZIP letöltve.'); });
 $('x-info').onclick = () => busy(async () => { await give(...await pack([])); say('Kész. Indítsd el a szerveren, és írd be a játékban: /ruhainfo'); });
 $('x-png').onclick = () => busy(async () => { const i = item(), c = compose(i, i.w); await give(Core.texName(i) + '.png', await new Promise(r => c.toBlob(r, 'image/png'))); say('Kész, a PNG letöltve.'); });
+
+// ---- PC-s változat: közvetlen kapcsolat a FiveM szerver mappájával ----
+if (window.PC) {
+  const call = async (u, body = '') => { let r; try { r = await fetch(u, { method: 'POST', headers: { 'X-Kulcs': window.PC }, body }); } catch { throw Error('A program leállt. Indítsd el újra.'); } if (!r.ok) throw Error(await r.text() || 'Hiba történt.'); return r; };
+  const txt = async (u, b) => (await call(u, b)).text(), setDir = d => { $('s-path').value = d; };
+  document.querySelectorAll('.pc').forEach(b => b.hidden = false); $('srv').hidden = false; $('x-go').classList.remove('hot');
+  txt('/allapot').then(setDir).catch(() => {});
+  $('s-pick').onclick = () => busy(async () => { setDir(await txt('/tallozas')); });
+  $('s-path').onchange = e => busy(async () => { const v = e.target.value; setDir(await txt('/mappa', v)); say('Mappa beállítva.'); });
+  const inst = async items => { const [n, b] = await pack(items); say('Telepítés…'); say(await txt('/telepites?' + n.replace(/\.zip$/, ''), b)); };
+  $('x-inst').onclick = () => busy(() => inst(P.items));
+  $('x-info').textContent = 'Csak a /ruhainfo telepítése'; $('x-info').onclick = () => busy(() => inst([]));
+  let all = []; const show = () => { const q = $('s-q').value.toLowerCase(), m = all.map((f, i) => [f, i]).filter(([f]) => f.toLowerCase().includes(q)); $('s-list').innerHTML = m.slice(0, 200).map(([f, i]) => `<div class="row"><button class="nm" data-n="${i}">${esc(f.split('/').pop())}<small>${esc(f.split('/').slice(0, -1).join('/'))}</small></button></div>`).join('') || '<p class="hint">Nincs találat. Az alapjáték ruhái nincsenek a szerver mappájában, azokat OpenIV-vel mentsd ki.</p>'; if (m.length > 200) $('s-list').insertAdjacentHTML('beforeend', `<p class="hint">Még ${m.length - 200} ruha. Szűkíts a keresővel.</p>`); };
+  $('s-q').oninput = show;
+  $('i-srv').onclick = async () => { try { all = (await txt('/ruhak')).split('\n').filter(Boolean); show(); $('d-srv').showModal(); } catch (e) { toast(e.message + ' (Exportálás ablak)'); } };
+  $('s-list').onclick = async e => { const b = e.target.closest('[data-n]'); if (!b) return; $('d-srv').close(); try { const n = all[b.dataset.n].split('/').pop(); await openBase(new File([await (await call('/ruha?' + b.dataset.n)).arrayBuffer()], n)); } catch (x) { toast(x.message); } };
+}
 
 new ResizeObserver(() => dirty = true).observe($('stage'));
 const fonts = () => Promise.all(Object.keys(FONTS).map(f => document.fonts.load(fontOf({ font: f }, 40), 'ÁŰőa').catch(() => {}))).then(() => dirty = true);

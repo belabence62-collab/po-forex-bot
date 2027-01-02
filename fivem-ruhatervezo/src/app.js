@@ -359,6 +359,23 @@ $('x-go').onclick = () => busy(async () => { const r = await pack(P.items); awai
 $('x-info').onclick = () => busy(async () => { await give(...await pack([])); say('Kész. Indítsd el a szerveren, és írd be a játékban: /ruhainfo'); });
 $('x-png').onclick = () => busy(async () => { const i = item(), c = compose(i, i.w); await give(Core.texName(i) + '.png', await new Promise(r => c.toBlob(r, 'image/png'))); say('Kész, a PNG letöltve.'); });
 
+// ---- PC-s változat: közvetlen kapcsolat a FiveM szerver mappájával ----
+if (window.PC) {
+  const call = async (u, body = '') => { let r; try { r = await fetch(u, { method: 'POST', headers: { 'X-Kulcs': window.PC }, body }); } catch { throw Error('A program leállt. Indítsd el újra.'); } if (!r.ok) throw Error(await r.text() || 'Hiba történt.'); return r; };
+  const txt = async (u, b) => (await call(u, b)).text(), setDir = d => { $('s-path').value = d; };
+  document.querySelectorAll('.pc').forEach(b => b.hidden = false); $('srv').hidden = false; $('x-go').classList.remove('hot');
+  txt('/allapot').then(setDir).catch(() => {});
+  $('s-pick').onclick = () => busy(async () => { setDir(await txt('/tallozas')); });
+  $('s-path').onchange = e => busy(async () => { const v = e.target.value; setDir(await txt('/mappa', v)); say('Mappa beállítva.'); });
+  const inst = async items => { const [n, b] = await pack(items); say('Telepítés…'); say(await txt('/telepites?' + n.replace(/\.zip$/, ''), b)); };
+  $('x-inst').onclick = () => busy(() => inst(P.items));
+  $('x-info').textContent = 'Csak a /ruhainfo telepítése'; $('x-info').onclick = () => busy(() => inst([]));
+  let all = []; const show = () => { const q = $('s-q').value.toLowerCase(), m = all.map((f, i) => [f, i]).filter(([f]) => f.toLowerCase().includes(q)); $('s-list').innerHTML = m.slice(0, 200).map(([f, i]) => `<div class="row"><button class="nm" data-n="${i}">${esc(f.split('/').pop())}<small>${esc(f.split('/').slice(0, -1).join('/'))}</small></button></div>`).join('') || '<p class="hint">Nincs találat. Az alapjáték ruhái nincsenek a szerver mappájában, azokat OpenIV-vel mentsd ki.</p>'; if (m.length > 200) $('s-list').insertAdjacentHTML('beforeend', `<p class="hint">Még ${m.length - 200} ruha. Szűkíts a keresővel.</p>`); };
+  $('s-q').oninput = show;
+  $('i-srv').onclick = async () => { try { all = (await txt('/ruhak')).split('\n').filter(Boolean); show(); $('d-srv').showModal(); } catch (e) { toast(e.message + ' (Exportálás ablak)'); } };
+  $('s-list').onclick = async e => { const b = e.target.closest('[data-n]'); if (!b) return; $('d-srv').close(); try { const n = all[b.dataset.n].split('/').pop(); await openBase(new File([await (await call('/ruha?' + b.dataset.n)).arrayBuffer()], n)); } catch (x) { toast(x.message); } };
+}
+
 new ResizeObserver(() => dirty = true).observe($('stage'));
 const fonts = () => Promise.all(Object.keys(FONTS).map(f => document.fonts.load(fontOf({ font: f }, 40), 'ÁŰőa').catch(() => {}))).then(() => dirty = true);
 (async () => {
